@@ -148,6 +148,7 @@ header h1 {
 .ticker-window {
   width: 100%; background-color: var(--ticker-bg);
   overflow: hidden; padding: 8px 0;
+  will-change: transform;
   transition: background 0.4s var(--ease-smooth);
   border-bottom: 1px solid rgba(255,255,255,0.05);
 }
@@ -292,6 +293,13 @@ header h1 {
 body.theme-glass .todo-card {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+}
+/* Quick re-renders (data edits, timer ticks) skip the card slide-in so the
+   whole list doesn't replay its animation on every change. */
+.todo-list.no-anim .todo-card {
+  animation: none;
+  opacity: 1;
+  transform: none;
 }
 body.theme-glass .modal-content {
   backdrop-filter: blur(20px);

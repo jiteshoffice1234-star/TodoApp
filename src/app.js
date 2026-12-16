@@ -41,7 +41,7 @@ async function init() {
     if (t.sortOrder === undefined) t.sortOrder = 0;
   }
   loadTheme();
-  renderAll();
+  renderAll(true);
   bindEvents();
   checkDueNotifications();
   setInterval(checkDueNotifications, 60000);
@@ -172,7 +172,7 @@ function applySmartList(sl) {
   currentFilter = sl.filter || 'all';
   document.querySelectorAll('.filter-chip').forEach(c => c.classList.toggle('active', c.dataset.filter === currentFilter));
   renderSmartLists();
-  renderTodos();
+  renderTodos(true);
 }
 function deleteSmartList(id) {
   const sl = (data.smartLists || []).find(s => s.id === id);
@@ -199,8 +199,8 @@ function renderSmartLists() {
 }
 
 // --- Render ---
-function renderAll() {
-  renderTodos();
+function renderAll(animate) {
+  renderTodos(animate);
   renderTagSelector(); renderTagList(); updateMeta(); renderTicker(); renderSmartLists();
 }
 
@@ -389,19 +389,23 @@ function renderTicker() {
     _tickerContentWidth = singleW;
     _tickerPos = -(ratio * _tickerContentWidth);
     if (Math.abs(_tickerPos) >= _tickerContentWidth) _tickerPos = 0;
-    ticker.style.transform = 'translateX(' + _tickerPos + 'px)';
+    ticker.style.transform = 'translate3d(' + _tickerPos + 'px, 0, 0)';
 
     // Speed for ~25s full cycle at 60fps
     _tickerSpeed = Math.max(0.3, Math.min(3.0, _tickerContentWidth / (25 * 60)));
     // Persistent loop — always reschedules itself, never freezes on content updates.
     _tickerRafId = _tickerRafId || requestAnimationFrame(function tickerLoop() {
+      let moved = false;
       if (!_tickerPaused && _tickerContentWidth > 0) {
         _tickerPos -= _tickerSpeed;
         if (Math.abs(_tickerPos) >= _tickerContentWidth) {
           _tickerPos += _tickerContentWidth; // seamless wrap, same as PiP
         }
+        moved = true;
       }
-      ticker.style.transform = 'translateX(' + _tickerPos + 'px)';
+      // Only touch the DOM when the strip actually moved: rewriting the
+      // transform every frame on a paused ticker keeps the compositor busy.
+      if (moved) ticker.style.transform = 'translate3d(' + _tickerPos + 'px, 0, 0)';
       _tickerRafId = requestAnimationFrame(tickerLoop);
     });
   } else {
@@ -465,24 +469,30 @@ function closeSpeedDial() {
   dial.classList.remove('open');
 }
 
-function renderTodos() {
+let _lastTodosHtml = null;
+
+function renderTodos(animate) {
   const list = getFilteredTodos();
   const container = document.getElementById('todoList');
   const empty = document.getElementById('emptyState');
   container.classList.remove('hidden');
+  container.classList.toggle('no-anim', !animate);
 
   if (list.length === 0) {
     container.innerHTML = '';
     empty.classList.remove('hidden');
     document.getElementById('emptyTitle').textContent = 'No todos yet';
     document.getElementById('emptySubtitle').textContent = 'Click + to add your first todo';
+    _lastTodosHtml = '';
     return;
   }
   empty.classList.add('hidden');
 
-  container.innerHTML = list.map((todo, idx) => {
+  // Tag lookups used to be O(todos * tags); one Map pass instead.
+  const tagById = new Map(data.tags.map(t => [t.id, t]));
+  const html = list.map((todo, idx) => {
     const pinIcon = todo.pinned ? '📌' : '📍';
-    const todoTags = (todo.tagIds || []).map(id => data.tags.find(t => t.id === id)).filter(Boolean);
+    const todoTags = (todo.tagIds || []).map(id => tagById.get(id)).filter(Boolean);
     const tagDots = todoTags.slice(0, 4).map(t => `<span class="tag-dot" style="background:${t.color}"></span>`).join('');
     const moreTag = todoTags.length > 4 ? `<span class="tag-dot more">+${todoTags.length - 4}</span>` : '';
     const tagDotsHtml = (tagDots || moreTag) ? `<div class="tag-dots">${tagDots}${moreTag}</div>` : '';
@@ -523,7 +533,7 @@ function renderTodos() {
 
     // Drag handle
     return `
-      <div class="todo-card ${todo.completed ? 'completed' : ''} ${todo.pinned ? 'pinned' : ''}" data-id="${todo.id}" style="animation-delay:${idx * 40}ms" onclick="editTodo(${todo.id})">
+      <div class="todo-card ${todo.completed ? 'completed' : ''} ${todo.pinned ? 'pinned' : ''}" data-id="${todo.id}" style="animation-delay:${Math.min(idx, 12) * 40}ms" onclick="editTodo(${todo.id})">
         <div class="todo-row1">
           <span class="pin-icon ${todo.pinned ? 'pinned' : ''}" onclick="event.stopPropagation();togglePin(${todo.id})" title="${todo.pinned ? 'Unpin' : 'Pin to top'}">${pinIcon}</span>
           <div class="todo-checkbox ${todo.completed ? 'checked' : ''}" onclick="event.stopPropagation();toggleTodo(${todo.id})"></div>
@@ -539,6 +549,12 @@ function renderTodos() {
         ${tagRow}${desc}${dueHtml}${subtaskHtml}
       </div>`;
   }).join('');
+
+  // Skip the DOM rebuild when nothing visible changed: a full-list innerHTML
+  // swap replays every card animation and is a major source of PC lag.
+  if (!animate && html === _lastTodosHtml) return;
+  _lastTodosHtml = html;
+  container.innerHTML = html;
 }
 
 // --- Markdown helpers ---
@@ -964,7 +980,7 @@ function bindEvents() {
       document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
       currentFilter = chip.dataset.filter;
-      renderTodos();
+      renderTodos(true);
     });
   });
 
@@ -1147,7 +1163,7 @@ function setFilterFromPalette(f) {
   document.querySelectorAll('.filter-chip').forEach(c => c.classList.toggle('active', c.dataset.filter === f));
   activeSmartListId = null;
   renderSmartLists();
-  renderTodos();
+  renderTodos(true);
 }
 
 function renderPalette() {
