@@ -376,6 +376,15 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
   let sessionCount = 0;
   let _lastSec = -1;
   let _pulseTimer = null;
+  let _lastW = 0, _lastH = 0;
+
+  // Resize only when the size actually changes: repeating the same resize on
+  // every state sync makes the pill flicker and burns CPU for nothing.
+  function applySize(w, h) {
+    if (_lastW === w && _lastH === h) return;
+    _lastW = w; _lastH = h;
+    api.resizeWindow(w, h);
+  }
 
   // ---- Setup helpers ----
   function popNumber() {
@@ -436,7 +445,7 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
     pillLabel.textContent = 'Focus';
     pillEmoji.textContent = '🍅';
     pillPlay.textContent = '⏸';
-    api.resizeWindow(210, 52);
+    applySize(210, 52);
     api.sendCommand('start:' + selectedMinutes + ':' + (skipBreaks.checked ? '1' : '0'));
   });
 
@@ -486,7 +495,7 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
       pillView.classList.remove('active');
       setupView.classList.remove('hidden');
       document.body.classList.remove('is-break');
-      api.resizeWindow(320, 462);
+      applySize(320, 462);
       return;
     }
 
