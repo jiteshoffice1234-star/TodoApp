@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Notification, screen, Tray, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -39,6 +39,9 @@ let mainWindow;
 let pipWindow = null;
 let cachedPipHtml = '';
 let pomodoroWindow = null;
+let pomoEndsAt = 0; // wall-clock ms timestamp when the running phase ends (0 = paused or stopped)
+let forceQuit = false;
+let tray = null;
 
 // Pomodoro state (managed in main process so it survives window focus changes)
 let pomoState = {
@@ -58,18 +61,34 @@ let pomoInterval = null;
 function startPomoTimer() {
   if (pomoInterval) clearInterval(pomoInterval);
   pomoState.isRunning = true;
+  // Anchor the countdown to the wall clock instead of counting ticks, so the
+  // timer stays accurate when the PC sleeps or the app is throttled, and the
+  // floating pill can never drift out of step with the app.
+  if (!pomoEndsAt) pomoEndsAt = Date.now() + pomoState.remainingSeconds * 1000;
   pomoInterval = setInterval(() => {
-    if (pomoState.remainingSeconds > 0) {
-      pomoState.remainingSeconds--;
+    const remain = Math.max(0, Math.ceil((pomoEndsAt - Date.now()) / 1000));
+    if (remain !== pomoState.remainingSeconds) {
+      pomoState.remainingSeconds = remain;
       sendPomodoroState();
-    } else {
+    }
+    if (remain <= 0) {
+      if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
       pomoComplete();
     }
-  }, 1000);
+  }, 250);
+}
+
+// Freeze the countdown where it is (used by pause/reset/stop).
+function pausePomoTimer() {
+  if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
+  if (pomoEndsAt) pomoState.remainingSeconds = Math.max(0, Math.ceil((pomoEndsAt - Date.now()) / 1000));
+  pomoEndsAt = 0;
+  pomoState.isRunning = false;
 }
 
 function pomoComplete() {
-  if (pomoInterval) clearInterval(pomoInterval);
+  if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
+  pomoEndsAt = 0;
   pomoState.isRunning = false;
 
   if (!pomoState.isBreak) {
@@ -108,7 +127,13 @@ function sendPomodoroNotification() {
   try { new Notification({ title, body }).show(); } catch(e) {}
 }
 
+let _lastPomoPayload = null;
 function sendPomodoroState() {
+  // Push state only when something actually changed, so a running timer
+  // costs one small IPC per second and a paused one costs nothing.
+  const payload = JSON.stringify(pomoState);
+  if (payload === _lastPomoPayload) return;
+  _lastPomoPayload = payload;
   if (pomodoroWindow && !pomodoroWindow.isDestroyed()) {
     try { pomodoroWindow.webContents.send('pomodoro:set-state', pomoState); } catch(e) {}
   }
@@ -116,6 +141,46 @@ function sendPomodoroState() {
   if (mainWindow && !mainWindow.isDestroyed()) {
     try { mainWindow.webContents.send('pomodoro:sync', pomoState); } catch(e) {}
   }
+}
+
+// --- Keep floating windows on screen ---
+// Frameless always-on-top windows have no taskbar entry, so one dragged
+// partly off the screen edge can become impossible to grab back. Clamp the
+// window inside the nearest display's work area after every move, remember
+// the position, and re-clamp when displays change.
+function clampToWorkArea(win) {
+  if (!win || win.isDestroyed()) return null;
+  try {
+    const [x, y] = win.getPosition();
+    const [w, h] = win.getSize();
+    let wa;
+    try {
+      wa = screen.getDisplayNearestPoint({ x: x + Math.round(w / 2), y: y + Math.round(h / 2) }).workArea;
+    } catch (e2) {
+      wa = screen.getPrimaryDisplay().workArea;
+    }
+    const maxX = wa.x + Math.max(0, wa.width - w);
+    const maxY = wa.y + Math.max(0, wa.height - h);
+    const nx = Math.min(Math.max(wa.x, x), maxX);
+    const ny = Math.min(Math.max(wa.y, y), maxY);
+    if (nx !== x || ny !== y) win.setPosition(Math.round(nx), Math.round(ny));
+    return [Math.round(nx), Math.round(ny)];
+  } catch (e) {
+    return null;
+  }
+}
+
+function trackFloatingWindow(win, settingsKey) {
+  let persistTimer = null;
+  win.on('moved', () => {
+    clearTimeout(persistTimer);
+    persistTimer = setTimeout(() => {
+      if (!win || win.isDestroyed()) return;
+      const pos = clampToWorkArea(win);
+      if (pos) { try { saveSetting(settingsKey, pos); } catch (e) {} }
+    }, 350);
+  });
+  win.on('restore', () => clampToWorkArea(win));
 }
 
 function openPipWindow() {
@@ -131,6 +196,14 @@ function openPipWindow() {
   });
   pipWindow.loadFile(path.join(__dirname, 'src', 'pip.html'));
   pipWindow.setAlwaysOnTop(true, 'screen-saver');
+
+  // Restore the last position, then make sure the ticker is fully on screen.
+  const savedPipPos = getSetting('pipPos');
+  if (Array.isArray(savedPipPos) && savedPipPos.length === 2) {
+    try { pipWindow.setPosition(Math.round(savedPipPos[0]), Math.round(savedPipPos[1])); } catch (e) {}
+  }
+  clampToWorkArea(pipWindow);
+  trackFloatingWindow(pipWindow, 'pipPos');
 
   // Always re-send the latest cached content once the page finishes loading,
   // so a freshly created PiP window never starts blank.
@@ -183,6 +256,34 @@ function sendToPip(channel, ...args) {
   }
 }
 
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) { createWindow(); return; }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+// Tray icon: the app can hide itself (closing the main window while a
+// floating timer or ticker is open hides the window instead of quitting), so
+// there must always be a way back to it from the system tray.
+function createTray() {
+  try {
+    tray = new Tray(path.join(__dirname, 'resources', 'icons', 'icon.png'));
+    tray.setToolTip('Todo App');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Show Todo App', click: () => showMainWindow() },
+      { type: 'separator' },
+      { label: 'Show Floating Timer', click: () => { openPomodoroWindow(); saveSetting('pomodoroActive', true); } },
+      { label: 'Show Task Ticker', click: () => { openPipWindow(); saveSetting('pipActive', true); } },
+      { type: 'separator' },
+      { label: 'Quit Todo App', click: () => { forceQuit = true; app.quit(); } },
+    ]));
+    tray.on('double-click', () => showMainWindow());
+  } catch (e) {
+    tray = null;
+  }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 900,
@@ -217,7 +318,8 @@ function createWindow() {
   });
 
   mainWindow.on('close', (e) => {
-    if (pipWindow && !pipWindow.isDestroyed() || pomodoroWindow && !pomodoroWindow.isDestroyed()) {
+    const auxOpen = (pipWindow && !pipWindow.isDestroyed()) || (pomodoroWindow && !pomodoroWindow.isDestroyed());
+    if (auxOpen && !forceQuit) {
       e.preventDefault();
       mainWindow.hide();
     }
@@ -235,9 +337,22 @@ function createWindow() {
 
 app.whenReady().then(() => {
   createWindow();
+  createTray();
+
+  // A monitor unplugged or a resolution change can leave the floating
+  // windows stranded off-screen; pull them back onto a live display.
+  try {
+    screen.on('display-removed', () => { clampToWorkArea(pipWindow); clampToWorkArea(pomodoroWindow); });
+    screen.on('display-metrics-changed', () => { clampToWorkArea(pipWindow); clampToWorkArea(pomodoroWindow); });
+  } catch (e) {}
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on('before-quit', () => {
+  forceQuit = true;
 });
 
 app.on('window-all-closed', () => {
@@ -305,7 +420,10 @@ ipcMain.handle('pip:theme', (_, theme) => {
 ipcMain.handle('pip:state', () => getSetting('pipActive'));
 
 ipcMain.handle('pip:drag-move', (_, x, y) => {
-  if (pipWindow && !pipWindow.isDestroyed()) pipWindow.setPosition(Math.round(x), Math.round(y));
+  if (pipWindow && !pipWindow.isDestroyed()) {
+    pipWindow.setPosition(Math.round(x), Math.round(y));
+    clampToWorkArea(pipWindow);
+  }
   return true;
 });
 
@@ -324,6 +442,14 @@ function openPomodoroWindow() {
   });
   pomodoroWindow.loadFile(path.join(__dirname, 'src', 'pomodoro.html'));
   pomodoroWindow.setAlwaysOnTop(true, 'screen-saver');
+
+  // Restore the last position, then make sure the pill is fully on screen.
+  const savedPomoPos = getSetting('pomodoroPos');
+  if (Array.isArray(savedPomoPos) && savedPomoPos.length === 2) {
+    try { pomodoroWindow.setPosition(Math.round(savedPomoPos[0]), Math.round(savedPomoPos[1])); } catch (e) {}
+  }
+  clampToWorkArea(pomodoroWindow);
+  trackFloatingWindow(pomodoroWindow, 'pomodoroPos');
 
   pomodoroWindow.webContents.once('did-finish-load', () => {
     if (pomodoroWindow && !pomodoroWindow.isDestroyed()) {
@@ -367,7 +493,8 @@ ipcMain.handle('pomodoro:command', (_, command) => {
     const parts = command.split(':');
     const mins = parseInt(parts[1]) || 25;
     const skipBreaks = parts[2] === '1';
-    if (pomoInterval) clearInterval(pomoInterval);
+    if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
+    pomoEndsAt = 0;
     pomoState.isBreak = false;
     pomoState.isStopped = false;
     pomoState.focusSeconds = mins * 60;
@@ -383,22 +510,19 @@ ipcMain.handle('pomodoro:command', (_, command) => {
   switch (command) {
     case 'toggle':
       if (pomoState.isRunning) {
-        if (pomoInterval) clearInterval(pomoInterval);
-        pomoState.isRunning = false;
+        pausePomoTimer();
       } else {
         pomoState.isStopped = false;
         startPomoTimer();
       }
       break;
     case 'reset':
-      if (pomoInterval) clearInterval(pomoInterval);
-      pomoState.isRunning = false;
+      pausePomoTimer();
       pomoState.isBreak = false;
       pomoState.remainingSeconds = pomoState.totalSeconds;
       break;
     case 'stop':
-      if (pomoInterval) clearInterval(pomoInterval);
-      pomoState.isRunning = false;
+      pausePomoTimer();
       pomoState.isStopped = true;
       pomoState.isBreak = false;
       pomoState.remainingSeconds = 25 * 60;
@@ -406,8 +530,7 @@ ipcMain.handle('pomodoro:command', (_, command) => {
       saveSetting('pomodoroSavedDuration', null);
       break;
     case 'skip':
-      if (pomoInterval) clearInterval(pomoInterval);
-      pomoState.isRunning = false;
+      pausePomoTimer();
       pomoComplete();
       break;
   }
