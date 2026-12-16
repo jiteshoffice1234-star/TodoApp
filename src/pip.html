@@ -103,7 +103,7 @@ body.theme-neobrutalism #closeBtn:hover { color: #ff4444; }
     // Seamless loop: wrap by one copy width, not reset to 0, so the
     // duplicated train gives an unbroken scroll.
     if (Math.abs(_scrollPos) >= _oneCopyWidth) _scrollPos += _oneCopyWidth;
-    pipEl.style.transform = 'translateX(' + _scrollPos + 'px)';
+    pipEl.style.transform = 'translate3d(' + _scrollPos + 'px, 0, 0)';
   }
 
   function startLoop() {
@@ -149,7 +149,7 @@ body.theme-neobrutalism #closeBtn:hover { color: #ff4444; }
 
       _scrollPos = -(ratio * _oneCopyWidth);
       if (Math.abs(_scrollPos) >= _oneCopyWidth) _scrollPos = 0;
-      pipEl.style.transform = 'translateX(' + _scrollPos + 'px)';
+      pipEl.style.transform = 'translate3d(' + _scrollPos + 'px, 0, 0)';
 
       window._pipFadeTimer = null;
       pipEl.style.opacity = _paused ? '0.85' : '1';
@@ -207,7 +207,7 @@ body.theme-neobrutalism #closeBtn:hover { color: #ff4444; }
       _oneCopyWidth = renderCopies(_singleHtml);
       _scrollPos = -(ratio * _oneCopyWidth);
       if (Math.abs(_scrollPos) >= _oneCopyWidth) _scrollPos = 0;
-      pipEl.style.transform = 'translateX(' + _scrollPos + 'px)';
+      pipEl.style.transform = 'translate3d(' + _scrollPos + 'px, 0, 0)';
     }, 150);
   });
 
