@@ -269,6 +269,16 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
   0%, 100% { box-shadow: var(--shadow); }
   50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--break) 14%, transparent), var(--shadow); }
 }
+
+/* Heavy backdrop blur is a real GPU cost on weaker PCs: drop it when the
+   system asks for reduced transparency, and stop the running glow pulse
+   when the system asks for reduced motion. */
+@media (prefers-reduced-transparency: reduce) {
+  body.theme-glass { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #pillView.active, body.is-break #pillView.active { animation: none; }
+}
 </style>
 </head>
 <body class="theme-light">
