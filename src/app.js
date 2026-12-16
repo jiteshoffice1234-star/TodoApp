@@ -83,6 +83,16 @@ async function init() {
     tickerWindow.addEventListener('mouseleave', () => { _tickerPaused = false; });
   }
 
+  // The ticker sizes its copies and speed from the viewport at render time,
+  // so re-fit it when the window is resized. Debounced so dragging the
+  // window edge doesn't re-render on every pixel; the render keeps scroll
+  // position via its existing ratio restore.
+  let _tickerResizeTimer = null;
+  window.addEventListener('resize', () => {
+    if (_tickerResizeTimer) clearTimeout(_tickerResizeTimer);
+    _tickerResizeTimer = setTimeout(renderTicker, 200);
+  });
+
 }
 
 function loadTheme() { currentTheme = localStorage.getItem('theme') || 'light'; applyTheme(); }
