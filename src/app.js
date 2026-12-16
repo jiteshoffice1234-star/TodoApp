@@ -124,7 +124,13 @@ function checkDueNotifications() {
     if (todo.dueDate === today) {
       window.api.sendNotification('Todo App', `"${todo.title}" is due today!`);
     } else if (todo.dueDate < today) {
-      const overdue = Math.floor((new Date().getTime() - new Date(todo.dueDate).getTime()) / 86400000);
+      // Day count from midnight to midnight in local time. Parsing
+      // 'YYYY-MM-DD' with new Date() reads it as UTC midnight, so in
+      // +05:30 the count drifted and a task one day late could report
+      // zero overdue in the early morning hours and never notify.
+      const dueMs = new Date(todo.dueDate + 'T00:00:00').getTime();
+      const todayMs = new Date(today + 'T00:00:00').getTime();
+      const overdue = Math.round((todayMs - dueMs) / 86400000);
       if (overdue === 1) {
         window.api.sendNotification('Todo App', `"${todo.title}" is 1 day overdue!`);
       } else if (overdue > 1) {
