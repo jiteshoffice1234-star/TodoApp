@@ -1074,8 +1074,10 @@ if(KIND==="pip"){
     if (!btn) return;
     e.stopPropagation();
     keysCapturing = btn.getAttribute('data-act');
+    var labelEl = btn.closest('.keys-row') && btn.closest('.keys-row').querySelector('.keys-label');
+    var actName = labelEl ? labelEl.textContent : keysCapturing;
     renderKeys();
-    keysNote.textContent = 'Now press the key for \u201C' + btn.textContent.replace('press a key\u2026', '') + '\u201D. Esc cancels.';
+    keysNote.textContent = 'Now press the key for \u201C' + actName + '\u201D. Esc cancels.';
   });
   document.addEventListener('keydown', function (e) {
     if (!keysCapturing) return;
