@@ -190,6 +190,7 @@ function runPomoOp(cmd) {
     case "skip": if (st.mode === "break") engine.skipBreak(); else if (st.mode) engine.reset(); break;
     case "finish": if (st.mode) engine.finish(); break;
     case "reset": engine.reset(); break;
+    case "stop": if (st.mode) engine.reset(); break;
     case "adjust": engine.adjustRemaining(cmd.delta || 0); break;
     case "resolve": engine.resolveAwaiting(cmd.choice); break;
     case "config": engine.setConfig(cmd.patch || {}); break;
