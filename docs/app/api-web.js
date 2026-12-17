@@ -208,7 +208,7 @@ function pomoCommand(cmd) {
 }
 function openPomodoro() {
   if (!pomoWin) {
-    var made = makeWin("fx-pomo", "Floating Pomodoro · drag to move", "pomodoro.html", 320, 505, "pomodoroPos", 545);
+    var made = makeWin("fx-pomo", "Floating Pomodoro · drag to move", "pomodoro.html", 320, 565, "pomodoroPos", 545);
     pomoWin = made.win; pomoFrame = made.frame;
     pomoFrame.addEventListener("load", function () {
       post(pomoFrame, { chan: "pomo", type: "theme", theme: lastTheme });
