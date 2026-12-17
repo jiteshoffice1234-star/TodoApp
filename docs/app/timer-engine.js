@@ -309,9 +309,13 @@ function createTimerEngine(opts) {
   function completePhase() {
     var a = data.active;
     if (!a) return;
+    var mode = a.mode;
     var res = completeCurrent("complete");
     if (!res) return;
-    if (res.wasFocus) advanceAfterFocus(); else advanceAfterBreak();
+    if (mode === "focus") advanceAfterFocus();
+    else if (mode === "break") advanceAfterBreak();
+    // Stopwatch: the time is recorded and the timer rests. No auto-cycle.
+    else save(); notify();
   }
   function finish() { completePhase(); } // explicit "f": complete early, real elapsed recorded
 
@@ -329,7 +333,7 @@ function createTimerEngine(opts) {
     var a = data.active;
     if (a) {
       if (a.mode === "focus" || a.mode === "stopwatch") {
-        var snapshot = { remainingMs: a.targetMs > 0 ? Math.max(0, a.targetMs - elapsedOf(a, t)) : 0, todoId: a.todoId };
+        var snapshot = { mode: a.mode, remainingMs: a.targetMs > 0 ? Math.max(0, a.targetMs - elapsedOf(a, t)) : 0, elapsedMs: Math.round(elapsedOf(a, t)), todoId: a.todoId };
         recordSession(a, t, "interrupted");
         clearActive();
         data.awaiting = { type: "interrupt", snapshot: snapshot };
@@ -552,6 +556,26 @@ function createTimerEngine(opts) {
     data.pendingProfileSwitch = null;
     save(); notify();
   }
+  function updateProfile(id, patch) {
+    var i, p;
+    for (i = 0; i < data.profiles.length; i++) {
+      if (data.profiles[i].id !== id) continue;
+      p = data.profiles[i];
+      if (patch) {
+        if (patch.name) p.name = String(patch.name).slice(0, 40);
+        if (patch.focusMinutes != null) p.focusMinutes = intOr(patch.focusMinutes, 1, 8 * 60, p.focusMinutes);
+        if (patch.shortBreakMinutes != null) p.shortBreakMinutes = intOr(patch.shortBreakMinutes, 1, 4 * 60, p.shortBreakMinutes);
+        if (patch.longBreakMinutes != null) p.longBreakMinutes = intOr(patch.longBreakMinutes, 1, 8 * 60, p.longBreakMinutes);
+        if (patch.longBreakEvery != null) p.longBreakEvery = intOr(patch.longBreakEvery, 1, 24, p.longBreakEvery);
+        if (patch.dailyTargetMinutes != null) p.dailyTargetMinutes = intOr(patch.dailyTargetMinutes, 0, 24 * 60, p.dailyTargetMinutes);
+        if (patch.autoCycle != null) p.autoCycle = patch.autoCycle !== false;
+      }
+      save(); notify();
+      return true;
+    }
+    return false;
+  }
+
   function savePreset(p) {
     p = p || {};
     var pr = { id: p.id || uid("preset"), name: p.name || "Preset", focusMinutes: intOr(p.focusMinutes, 1, 8 * 60, 50), breakMinutes: intOr(p.breakMinutes, 1, 4 * 60, 10) };
@@ -673,6 +697,7 @@ function createTimerEngine(opts) {
     addManualEntry: addManualEntry, updateSession: updateSession, deleteSession: deleteSession,
     setConfig: setConfig, setShortcuts: setShortcuts,
     addProfile: addProfile, setActiveProfile: setActiveProfile, confirmProfileSwitch: confirmProfileSwitch,
+    updateProfile: updateProfile,
     savePreset: savePreset, deletePreset: deletePreset
   };
   return api;

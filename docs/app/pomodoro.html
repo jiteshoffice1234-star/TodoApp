@@ -279,6 +279,38 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
 @media (prefers-reduced-motion: reduce) {
   #pillView.active, body.is-break #pillView.active { animation: none; }
 }
+
+/* Ghost (secondary) start button */
+.start-btn.ghost {
+  background: var(--chip); color: var(--text);
+  box-shadow: none; border: 1px solid var(--border);
+  margin-top: 8px; padding: 10px 14px; font-size: 13px;
+}
+.start-btn.ghost:hover { transform: translateY(-1px); box-shadow: 0 3px 12px rgba(0,0,0,0.12); }
+
+/* Prompt overlay: interruption / break-skip / missed / mode-switch confirm.
+   The engine owns the decision; this frame only renders it. */
+#promptOverlay {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(10,10,14,0.55); z-index: 50; -webkit-app-region: no-drag;
+}
+#promptOverlay.hidden { display: none; }
+.prompt-card {
+  width: 264px; background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 18px;
+  padding: 16px 16px 14px; box-shadow: var(--shadow); text-align: center;
+}
+.prompt-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+.prompt-sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; line-height: 1.4; }
+.prompt-actions { display: flex; flex-direction: column; gap: 6px; }
+.prompt-btn {
+  width: 100%; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--chip); color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer;
+  transition: all 0.15s ease;
+}
+.prompt-btn:hover { transform: translateY(-1px); }
+.prompt-btn.primary { background: var(--focus); border-color: var(--focus); color: #fff; }
+body.is-break .prompt-btn.primary { background: var(--break); border-color: var(--break); }
 </style>
 <script>
 /* Bridge for the pip / pomodoro pages when they run inside the web port's
@@ -330,7 +362,7 @@ if(KIND==="pip"){
   <!-- SETUP VIEW -->
   <div id="setupView">
     <button class="setup-close" id="setupClose" title="Close">✕</button>
-    <div class="setup-header"><span class="mode-icon">🍅</span> Focus Timer</div>
+    <div class="setup-header"><span class="mode-icon">🍅</span> Smart Timer</div>
 
     <div class="ring-wrap">
       <svg viewBox="0 0 208 208">
@@ -338,38 +370,27 @@ if(KIND==="pip"){
         <circle class="ring-fill" id="setupRing" cx="104" cy="104" r="90"></circle>
       </svg>
       <div class="ring-center">
-        <div class="time-display" id="timeDisplay">25</div>
-        <div class="time-unit">minutes</div>
+        <div class="time-display" id="timeDisplay">50</div>
+        <div class="time-unit" id="timeUnit">minutes</div>
       </div>
       <button class="ring-arrows" id="downBtn" title="−5 min">−</button>
       <button class="ring-arrows" id="upBtn" title="+5 min">+</button>
     </div>
 
-    <div class="presets" id="presets">
-      <button class="preset-btn" data-mins="5">5</button>
-      <button class="preset-btn" data-mins="10">10</button>
-      <button class="preset-btn active" data-mins="25">25</button>
-      <button class="preset-btn" data-mins="45">45</button>
-      <button class="preset-btn" data-mins="60">60</button>
-    </div>
+    <div class="presets" id="presets"></div>
 
-    <div class="session-dots">
-      <span class="label">SESSION</span>
-      <span class="dot" data-dot="0"></span>
-      <span class="dot" data-dot="1"></span>
-      <span class="dot" data-dot="2"></span>
-      <span class="dot" data-dot="3"></span>
-    </div>
+    <div class="session-dots" id="sessionDots"></div>
 
     <div class="skip-breaks">
       <label class="switch">
-        <input type="checkbox" id="skipBreaks">
+        <input type="checkbox" id="autoCycle">
         <span class="slider"></span>
       </label>
-      <label class="skip-label" for="skipBreaks">Skip breaks</label>
+      <label class="skip-label" for="autoCycle">Auto-cycle breaks</label>
     </div>
 
     <button class="start-btn" id="startBtn">▶ Start Focus</button>
+    <button class="start-btn ghost" id="stopwatchBtn">⏱ Stopwatch</button>
   </div>
 
   <!-- RUNNING VIEW (Pill) -->
@@ -382,234 +403,402 @@ if(KIND==="pip"){
       <span class="mode-emoji" id="pillEmoji">🍅</span>
     </div>
     <div class="pill-info">
-      <div id="pillTimer">25:00</div>
+      <div id="pillTimer">50:00</div>
       <div id="pillLabel">Focus</div>
     </div>
-    <button class="pill-btn" id="pillPlay" title="Pause/Resume">⏸</button>
-    <button class="pill-btn pill-extra" id="pillSkip" title="Skip to next">⏭</button>
-    <button class="pill-btn pill-extra" id="pillClose" title="Stop & close">✕</button>
+    <button class="pill-btn" id="pillPlay" title="Pause / Resume (Space)">⏸</button>
+    <button class="pill-btn pill-extra" id="pillFinish" title="Finish now, time is recorded (F)">⏹</button>
+    <button class="pill-btn pill-extra" id="pillSkip" title="Skip — records the time and asks what next (S)">⏭</button>
+    <button class="pill-btn pill-extra" id="pillClose" title="Stop &amp; ask (R)">✕</button>
+  </div>
+
+  <!-- Prompt overlay: the engine's interruption / skip / missed questions,
+       plus this frame's own mode-switch confirm. -->
+  <div id="promptOverlay" class="hidden">
+    <div class="prompt-card">
+      <div class="prompt-title" id="promptTitle"></div>
+      <div class="prompt-sub" id="promptSub"></div>
+      <div class="prompt-actions" id="promptActions"></div>
+    </div>
   </div>
 
 <script>
 (function() {
-  const setupView = document.getElementById('setupView');
-  const pillView = document.getElementById('pillView');
-  const timeDisplay = document.getElementById('timeDisplay');
-  const startBtn = document.getElementById('startBtn');
-  const setupClose = document.getElementById('setupClose');
-  const upBtn = document.getElementById('upBtn');
-  const downBtn = document.getElementById('downBtn');
-  const skipBreaks = document.getElementById('skipBreaks');
-  const pillTimer = document.getElementById('pillTimer');
-  const pillLabel = document.getElementById('pillLabel');
-  const pillEmoji = document.getElementById('pillEmoji');
-  const pillPlay = document.getElementById('pillPlay');
-  const pillSkip = document.getElementById('pillSkip');
-  const pillClose = document.getElementById('pillClose');
-  const setupRing = document.getElementById('setupRing');
-  const pillRing = document.getElementById('pillRing');
-  const presetBtns = document.querySelectorAll('.preset-btn');
-  const dots = document.querySelectorAll('.dot');
+  var setupView = document.getElementById('setupView');
+  var pillView = document.getElementById('pillView');
+  var timeDisplay = document.getElementById('timeDisplay');
+  var timeUnit = document.getElementById('timeUnit');
+  var startBtn = document.getElementById('startBtn');
+  var stopwatchBtn = document.getElementById('stopwatchBtn');
+  var setupClose = document.getElementById('setupClose');
+  var upBtn = document.getElementById('upBtn');
+  var downBtn = document.getElementById('downBtn');
+  var autoCycle = document.getElementById('autoCycle');
+  var presetsBox = document.getElementById('presets');
+  var dotsBox = document.getElementById('sessionDots');
+  var pillTimer = document.getElementById('pillTimer');
+  var pillLabel = document.getElementById('pillLabel');
+  var pillEmoji = document.getElementById('pillEmoji');
+  var pillPlay = document.getElementById('pillPlay');
+  var pillSkip = document.getElementById('pillSkip');
+  var pillFinish = document.getElementById('pillFinish');
+  var pillClose = document.getElementById('pillClose');
+  var setupRing = document.getElementById('setupRing');
+  var pillRing = document.getElementById('pillRing');
+  var promptOverlay = document.getElementById('promptOverlay');
+  var promptTitle = document.getElementById('promptTitle');
+  var promptSub = document.getElementById('promptSub');
+  var promptActions = document.getElementById('promptActions');
 
-  const RING_C = 565.49;   // 2*pi*90 for setup ring
-  const PILL_C = 94.25;    // 2*pi*15 for pill ring
-  const MAX_MIN = 60;
+  var RING_C = 565.49;   // 2*pi*90 for the setup ring
+  var PILL_C = 94.25;    // 2*pi*15 for the pill ring
+  var SETUP_SIZE = [320, 505];
+  var PILL_SIZE = [210, 52];
+  var MIN_MIN = 1, MAX_MIN = 480, RING_MAX = 240;
 
-  const api = window.pomodoroApi || {
-    onState: (cb) => {},
-    onTheme: () => {},
-    closePomodoro: () => {},
-    sendCommand: (cmd) => {},
-    resizeWindow: (w, h) => Promise.resolve(),
-    getSettings: () => Promise.resolve({}),
-    saveSettings: (s) => Promise.resolve(),
+  var api = window.pomodoroApi || {
+    onState: function () {}, onTheme: function () {}, closePomodoro: function () {},
+    sendCommand: function () {}, resizeWindow: function () {},
+    getSettings: function () { return Promise.resolve({}); },
+    saveSettings: function () { return Promise.resolve(); }
   };
 
-  let selectedMinutes = 25;
-  let isRunning = false;
-  let isBreak = false;
-  let sessionCount = 0;
-  let _lastSec = -1;
-  let _pulseTimer = null;
-  let _lastW = 0, _lastH = 0;
+  var embedded = (window.parent !== window);
+  var engine = null, onStateCb = null;
+  var st = null;
+  var startMinutes = null;
+  var lastSetupSig = '';
+  var confirmAction = null;
+  var _lastW = 0, _lastH = 0, _lastSec = -1, _pulseTimer = null;
 
-  // Resize only when the size actually changes: repeating the same resize on
-  // every state sync makes the pill flicker and burns CPU for nothing.
   function applySize(w, h) {
     if (_lastW === w && _lastH === h) return;
     _lastW = w; _lastH = h;
     api.resizeWindow(w, h);
   }
-
-  // ---- Setup helpers ----
-  function popNumber() {
-    timeDisplay.classList.remove('pop');
-    void timeDisplay.offsetWidth; // reflow
-    timeDisplay.classList.add('pop');
+  function popEl(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  function fmtClock(secs, stopwatch) {
+    if (stopwatch && secs >= 3600) {
+      var h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), ss = secs % 60;
+      return h + ':' + String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+    }
+    return Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+  }
+  function fmtDur(ms) {
+    var mins = Math.round(ms / 60000);
+    if (mins < 1) return 'under a minute';
+    if (mins < 60) return mins + ' min';
+    return Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm';
+  }
+  function profileOf(s) {
+    var i, list = s.profiles || [];
+    for (i = 0; i < list.length; i++) if (list[i].id === s.activeProfileId) return list[i];
+    return list[0] || {};
+  }
+  function setupSig(s) {
+    var prof = profileOf(s);
+    return s.activeProfileId + '|' + JSON.stringify(s.presets || []) + '|' + (s.completedFocusCount || 0) +
+           '|' + (prof.autoCycle ? 1 : 0) + '|' + (prof.longBreakEvery || 4);
   }
 
-  function updateSetup() {
-    timeDisplay.textContent = selectedMinutes;
-    // Ring fill shows selectedMinutes / MAX_MIN
-    const frac = Math.min(1, selectedMinutes / MAX_MIN);
-    setupRing.style.strokeDashoffset = String(RING_C * (1 - frac));
-    presetBtns.forEach(b => b.classList.toggle('active', parseInt(b.dataset.mins) === selectedMinutes));
-    popNumber();
-    savePrefs();
+  // ---- command bus ----
+  // Embedded: the parent page owns the engine; ops go over the frame bridge.
+  // Standalone: this window owns a local engine. Same op protocol both ways.
+  function localExec(c) {
+    if (!engine || !c) return;
+    var s = engine.getState();
+    if (typeof c === 'string' && c.indexOf('start:') === 0) {
+      var parts = c.split(':');
+      engine.startFocus({ minutes: Math.max(1, parseInt(parts[1], 10) || 25) });
+      if (parts[2] === '1') engine.updateProfile(engine.getState().activeProfileId, { autoCycle: false });
+      return;
+    }
+    if (typeof c === 'string') {
+      if (c === 'toggle') engine.startPauseToggle();
+      else if (c === 'skip') { if (s.mode === 'break') engine.skipBreak(); else if (s.mode) engine.reset(); }
+      else if (c === 'stop') { if (s.mode) engine.reset(); }
+      else if (c === 'finish') { if (s.mode) engine.finish(); }
+      return;
+    }
+    switch (c.op) {
+      case 'focus': engine.startFocus({ minutes: c.minutes, todoId: c.todoId }); break;
+      case 'break': engine.startBreak(c.kind === 'long' ? 'long' : 'short'); break;
+      case 'stopwatch': engine.startStopwatch({ todoId: c.todoId }); break;
+      case 'toggle': engine.startPauseToggle(); break;
+      case 'skip': if (s.mode === 'break') engine.skipBreak(); else if (s.mode) engine.reset(); break;
+      case 'finish': if (s.mode) engine.finish(); break;
+      case 'adjust': engine.adjustRemaining(c.delta || 0); break;
+      case 'resolve': engine.resolveAwaiting(c.choice); break;
+      case 'config': engine.setConfig(c.patch || {}); break;
+      case 'updateProfile': engine.updateProfile(c.id || engine.getState().activeProfileId, c.patch || {}); break;
+    }
+  }
+  function pushState(s) { if (onStateCb && s) onStateCb(s); }
+
+  var cmdBus;
+  if (embedded) {
+    cmdBus = {
+      send: function (c) { api.sendCommand(c); },
+      onState: function (cb) { api.onState(cb); },
+      onTheme: function (cb) { api.onTheme(cb); }
+    };
+  } else {
+    if (typeof createTimerEngine === 'function') {
+      engine = createTimerEngine({
+        storage: {
+          get: function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+          set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+        },
+        onChange: function () { pushState(engine.getState()); }
+      });
+      engine.load();
+      setInterval(function () { engine.tick(); pushState(engine.getState()); }, 250);
+      window.addEventListener('beforeunload', function () {
+        var s = engine.getState();
+        if (s.mode && s.running) engine.interrupt('close');
+      });
+    }
+    cmdBus = {
+      send: function (c) { localExec(c); pushState(engine ? engine.getState() : null); },
+      onState: function (cb) { onStateCb = cb; pushState(engine ? engine.getState() : null); },
+      onTheme: function () {}
+    };
   }
 
-  function savePrefs() {
-    api.saveSettings({ pomodoroMinutes: selectedMinutes, skipBreaks: skipBreaks.checked });
-  }
-
-  function setMinutes(m) {
-    selectedMinutes = Math.max(5, Math.min(120, m));
-    updateSetup();
-  }
-
-  function setSessionDots() {
-    const filled = sessionCount % 4;
-    dots.forEach((d, i) => d.classList.toggle('filled', i < filled));
-  }
-
-  // ---- Events (setup) ----
-  upBtn.addEventListener('click', (e) => { e.stopPropagation(); setMinutes(selectedMinutes + 5); });
-  downBtn.addEventListener('click', (e) => { e.stopPropagation(); setMinutes(selectedMinutes - 5); });
-
-  timeDisplay.parentElement.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    setMinutes(selectedMinutes + (e.deltaY < 0 ? 5 : -5));
-  }, { passive: false });
-
-  presetBtns.forEach(b => {
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setMinutes(parseInt(b.dataset.mins));
+  // ---- prompt overlay ----
+  function setPrompt(title, sub, actions) {
+    promptTitle.textContent = title;
+    promptSub.textContent = sub || '';
+    promptActions.innerHTML = '';
+    (actions || []).forEach(function (a) {
+      var b = document.createElement('button');
+      b.className = 'prompt-btn' + (a.primary ? ' primary' : '');
+      b.textContent = a.label;
+      b.addEventListener('click', function (e) { e.stopPropagation(); a.run(); });
+      promptActions.appendChild(b);
     });
-  });
-
-  skipBreaks.addEventListener('change', savePrefs);
-
-  startBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    isRunning = true;
-    isBreak = false;
-    setupView.classList.add('hidden');
-    pillView.classList.add('active');
-    document.body.classList.remove('is-break');
-    pillLabel.textContent = 'Focus';
-    pillEmoji.textContent = '🍅';
-    pillPlay.textContent = '⏸';
-    applySize(210, 52);
-    api.sendCommand('start:' + selectedMinutes + ':' + (skipBreaks.checked ? '1' : '0'));
-  });
-
-  setupClose.addEventListener('click', (e) => {
-    e.stopPropagation();
-    api.closePomodoro();
-  });
-
-  // ---- Events (pill) ----
-  pillPlay.addEventListener('click', (e) => {
-    e.stopPropagation();
-    api.sendCommand('toggle');
-  });
-  pillSkip.addEventListener('click', (e) => {
-    e.stopPropagation();
-    api.sendCommand('skip');
-  });
-  pillClose.addEventListener('click', (e) => {
-    e.stopPropagation();
-    api.sendCommand('stop');
-    api.closePomodoro();
-  });
-
-  // Right-click closes
-  document.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-    api.closePomodoro();
-  });
-
-  // ---- State updates from main ----
-  function formatTime(sec) {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return m + ':' + String(s).padStart(2, '0');
+    promptOverlay.classList.remove('hidden');
+  }
+  function hidePrompt() {
+    promptOverlay.classList.add('hidden');
+    promptActions.innerHTML = '';
+  }
+  function showConfirm(title, sub, onOk) {
+    confirmAction = onOk;
+    setPrompt(title, sub, [
+      { label: 'Confirm', primary: true, run: function () { var f = confirmAction; confirmAction = null; hidePrompt(); if (f) f(); } },
+      { label: 'Cancel', run: function () { confirmAction = null; hidePrompt(); } }
+    ]);
+  }
+  function awaitingPrompt(aw) {
+    if (aw.type === 'interrupt') {
+      var sw = aw.snapshot && aw.snapshot.mode === 'stopwatch';
+      return {
+        title: sw ? 'Stopwatch interrupted' : 'Focus interrupted',
+        sub: aw.snapshot && aw.snapshot.elapsedMs ? ('Recorded ' + fmtDur(aw.snapshot.elapsedMs) + ' before the interruption.') : '',
+        actions: [
+          { label: sw ? 'Continue stopwatch' : 'Continue focus', primary: true, choice: 'continue' },
+          { label: 'Take a break', choice: 'break' },
+          { label: 'Reset', choice: 'reset' }
+        ]
+      };
+    }
+    if (aw.type === 'break_skip') {
+      return {
+        title: 'Break skipped',
+        sub: '',
+        actions: [
+          { label: 'Start next focus', primary: true, choice: 'next_focus' },
+          { label: 'Stay paused', choice: 'stay' }
+        ]
+      };
+    }
+    var snap = aw.snapshot || {};
+    if (snap.resumed) return { title: 'Welcome back', sub: 'You were away. The schedule kept running and picked up where it left off.', actions: [{ label: 'Got it', primary: true, choice: 'stay' }] };
+    if (snap.drained) return { title: 'Welcome back', sub: 'While you were away, the completed sessions were recorded automatically.', actions: [{ label: 'Got it', primary: true, choice: 'stay' }] };
+    var what = snap.mode === 'focus' ? 'focus' : (snap.mode === 'stopwatch' ? 'stopwatch' : 'session');
+    return {
+      title: 'You were away',
+      sub: snap.elapsedMs ? ('Your ' + what + ' was interrupted at ' + fmtDur(snap.elapsedMs) + '.') : '',
+      actions: [
+        { label: 'Take a break', primary: true, choice: 'break' },
+        { label: 'Start next focus', choice: 'focus' },
+        { label: 'Dismiss', choice: 'stay' }
+      ]
+    };
   }
 
-  api.onState((state) => {
-    if (!state) return;
+  // ---- rendering ----
+  function renderPresets(s) {
+    presetsBox.innerHTML = '';
+    (s.presets || []).forEach(function (p) {
+      var b = document.createElement('button');
+      b.className = 'preset-btn' + (startMinutes === p.focusMinutes ? ' active' : '');
+      b.textContent = p.focusMinutes + '/' + p.breakMinutes;
+      b.title = p.name;
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        startMinutes = p.focusMinutes;
+        Array.prototype.forEach.call(presetsBox.children, function (c) { c.classList.remove('active'); });
+        b.classList.add('active');
+        drawRing();
+      });
+      presetsBox.appendChild(b);
+    });
+  }
+  function renderDots(s) {
+    var prof = profileOf(s);
+    var total = Math.min(8, prof.longBreakEvery || 4);
+    var filled = (s.completedFocusCount || 0) % total;
+    dotsBox.innerHTML = '<span class="label">SESSION</span>';
+    for (var i = 0; i < total; i++) {
+      var d = document.createElement('span');
+      d.className = 'dot' + (i < filled ? ' filled' : '');
+      dotsBox.appendChild(d);
+    }
+  }
+  function drawRing() {
+    var frac = Math.min(1, (startMinutes || 50) / RING_MAX);
+    setupRing.style.strokeDashoffset = String(RING_C * (1 - frac));
+  }
+  function renderSetup(s) {
+    var prof = profileOf(s);
+    if (startMinutes == null) startMinutes = prof.focusMinutes || 50;
+    if (document.activeElement !== autoCycle) autoCycle.checked = prof.autoCycle !== false;
+    timeDisplay.textContent = startMinutes;
+    timeUnit.textContent = 'minutes';
+    drawRing();
+    var sig = setupSig(s);
+    if (sig !== lastSetupSig) {
+      lastSetupSig = sig;
+      renderPresets(s);
+      renderDots(s);
+    }
+  }
 
-    sessionCount = state.sessionCount || 0;
-    setSessionDots();
+  cmdBus.onState(function (s) {
+    if (!s) return;
+    st = s;
 
-    if (state.isStopped) {
-      // Back to setup
-      isRunning = false;
-      isBreak = false;
+    if (s.awaiting) {
+      var p = awaitingPrompt(s.awaiting);
+      setPrompt(p.title, p.sub, p.actions.map(function (a) {
+        return {
+          label: a.label, primary: a.primary,
+          run: (function (choice) { return function () { cmdBus.send({ op: 'resolve', choice: choice }); }; })(a.choice)
+        };
+      }));
+    } else if (!confirmAction) {
+      hidePrompt();
+    }
+
+    if (s.state === 'idle') {
       pillView.classList.remove('active');
       setupView.classList.remove('hidden');
       document.body.classList.remove('is-break');
-      applySize(320, 462);
+      applySize(SETUP_SIZE[0], SETUP_SIZE[1]);
+      renderSetup(s);
+    } else {
+      setupView.classList.add('hidden');
+      pillView.classList.add('active');
+      var isBreak = s.mode === 'break';
+      var stopwatch = s.mode === 'stopwatch';
+      document.body.classList.toggle('is-break', isBreak);
+      pillLabel.textContent = isBreak ? (s.kind === 'long' ? 'Long break' : 'Short break') : (stopwatch ? 'Stopwatch' : 'Focus');
+      pillEmoji.textContent = isBreak ? '☕' : (stopwatch ? '⏱️' : '🍅');
+      var secs = Math.round((stopwatch ? s.elapsedMs : s.remainingMs) / 1000);
+      pillTimer.textContent = fmtClock(secs, stopwatch);
+      pillPlay.textContent = s.running ? '⏸' : '▶';
+      pillRing.style.strokeDashoffset = String(PILL_C * (1 - (stopwatch ? 0 : (s.progress || 0))));
+      if (secs !== _lastSec) {
+        _lastSec = secs;
+        if (_pulseTimer) clearTimeout(_pulseTimer);
+        popEl(pillTimer, 'pulse');
+        _pulseTimer = setTimeout(function () { pillTimer.classList.remove('pulse'); }, 220);
+      }
+      applySize(PILL_SIZE[0], PILL_SIZE[1]);
+    }
+  });
+
+  // ---- events ----
+  function setMinutes(m) {
+    startMinutes = Math.max(MIN_MIN, Math.min(MAX_MIN, m));
+    timeDisplay.textContent = startMinutes;
+    drawRing();
+    popEl(timeDisplay, 'pop');
+    Array.prototype.forEach.call(presetsBox.children, function (c) {
+      c.classList.toggle('active', c.textContent.split('/')[0] === String(startMinutes));
+    });
+  }
+  upBtn.addEventListener('click', function (e) { e.stopPropagation(); setMinutes((startMinutes || 50) + 5); });
+  downBtn.addEventListener('click', function (e) { e.stopPropagation(); setMinutes((startMinutes || 50) - 5); });
+  timeDisplay.parentElement.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    setMinutes((startMinutes || 50) + (e.deltaY < 0 ? 5 : -5));
+  }, { passive: false });
+
+  function withSwitchConfirm(op, title) {
+    var needConfirm = st && st.mode && (st.running || st.elapsedMs > 0);
+    if (!needConfirm) { cmdBus.send(op); return; }
+    showConfirm(title, 'The current session is recorded as interrupted.', function () { cmdBus.send(op); });
+  }
+  startBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    withSwitchConfirm({ op: 'focus', minutes: startMinutes || 50 }, 'Start focus?');
+  });
+  stopwatchBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    withSwitchConfirm({ op: 'stopwatch' }, 'Start stopwatch?');
+  });
+  autoCycle.addEventListener('change', function () {
+    cmdBus.send({ op: 'updateProfile', patch: { autoCycle: autoCycle.checked } });
+  });
+
+  pillPlay.addEventListener('click', function (e) { e.stopPropagation(); cmdBus.send({ op: 'toggle' }); });
+  pillSkip.addEventListener('click', function (e) { e.stopPropagation(); cmdBus.send({ op: 'skip' }); });
+  pillFinish.addEventListener('click', function (e) { e.stopPropagation(); cmdBus.send({ op: 'finish' }); });
+  pillClose.addEventListener('click', function (e) {
+    e.stopPropagation();
+    cmdBus.send({ op: 'stop' });   // records the time; the engine asks what next
+  });
+  setupClose.addEventListener('click', function (e) { e.stopPropagation(); api.closePomodoro(); });
+  document.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    api.closePomodoro();   // closing the window never stops the timer
+  });
+
+  // Keyboard shortcuts from the engine's customizable map. Never fire while
+  // typing, never with modifiers held. Escape dismisses the overlay.
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var sc = (st && st.shortcuts) || {};
+    var k = e.key === ' ' ? 'Space' : e.key;
+    if (k === (sc.escape || 'Escape')) {
+      if (confirmAction) { confirmAction = null; hidePrompt(); return; }
+      if (st && st.awaiting) { cmdBus.send({ op: 'resolve', choice: 'stay' }); }
       return;
     }
-
-    // Running (or paused): update the pill
-    isRunning = true;
-    isBreak = !!state.isBreak;
-    document.body.classList.toggle('is-break', isBreak);
-    pillLabel.textContent = isBreak ? 'Break' : 'Focus';
-    pillEmoji.textContent = isBreak ? '☕' : '🍅';
-
-    const total = state.totalSeconds || 1;
-    const remain = state.remainingSeconds || 0;
-    pillTimer.textContent = formatTime(remain);
-    pillPlay.textContent = state.isRunning ? '⏸' : '▶';
-    pillRing.style.strokeDashoffset = String(PILL_C * (1 - (remain / total)));
-
-    // Subtle pulse on the pill timer each second tick
-    if (remain !== _lastSec) {
-      _lastSec = remain;
-      if (_pulseTimer) clearTimeout(_pulseTimer);
-      pillTimer.classList.remove('pulse');
-      void pillTimer.offsetWidth; // reflow
-      pillTimer.classList.add('pulse');
-      _pulseTimer = setTimeout(() => pillTimer.classList.remove('pulse'), 220);
+    if (e.repeat) return;
+    if (k === (sc.startPause || 'Space')) { e.preventDefault(); cmdBus.send({ op: 'toggle' }); }
+    else if (k === (sc.reset || 'r')) { cmdBus.send({ op: 'reset' }); }
+    else if (k === (sc.skip || 's')) { cmdBus.send({ op: 'skip' }); }
+    else if (k === (sc.finish || 'f')) { cmdBus.send({ op: 'finish' }); }
+    else if (k === (sc.plus || '+')) { cmdBus.send({ op: 'adjust', delta: 5 }); }
+    else if (k === (sc.minus || '-')) { cmdBus.send({ op: 'adjust', delta: -5 }); }
+    else if (!setupView.classList.contains('hidden')) {
+      if (e.key === 'ArrowUp') setMinutes((startMinutes || 50) + 5);
+      else if (e.key === 'ArrowDown') setMinutes((startMinutes || 50) - 5);
     }
   });
 
-  // ---- Theme sync ----
-  api.onTheme((theme) => {
-    document.body.className = 'theme-' + (theme || 'light');
-  });
-
-  // ---- Load saved settings ----
-  api.getSettings().then(settings => {
-    if (settings.pomodoroMinutes) {
-      selectedMinutes = parseInt(settings.pomodoroMinutes) || 25;
-    }
-    if (settings.skipBreaks !== undefined) {
-      skipBreaks.checked = !!settings.skipBreaks;
-    }
-    updateSetup();
-  });
-
-  // Add pulse style via injected CSS (avoids touching the <style> block)
-  const pulseStyle = document.createElement('style');
+  // Pulse animation style (kept out of the main style block like before)
+  var pulseStyle = document.createElement('style');
   pulseStyle.textContent = '.pill-info #pillTimer.pulse { animation: pillTick 0.22s ease; }';
   document.head.appendChild(pulseStyle);
 
-  // Keyboard: arrows adjust minutes while setup is visible
-  document.addEventListener('keydown', (e) => {
-    if (setupView.classList.contains('hidden')) return;
-    if (e.key === 'ArrowUp') { setMinutes(selectedMinutes + 5); }
-    else if (e.key === 'ArrowDown') { setMinutes(selectedMinutes - 5); }
-  });
-
-  // Initialize
-  setupRing.style.strokeDashoffset = '0';
-  updateSetup();
-  setSessionDots();
+  setupRing.style.strokeDashoffset = String(RING_C * (1 - Math.min(1, 50 / RING_MAX)));
 })();
 </script>
 </body>

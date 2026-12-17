@@ -101,92 +101,140 @@ function closePip(){
 }
 function getPipState(){ return Promise.resolve(pipOpenFlag); }
 
-// ---- Pomodoro (state machine mirrors main.js) ----
-var pomoState={ remainingSeconds:25*60, totalSeconds:25*60, focusSeconds:25*60, isRunning:false, isBreak:false, isStopped:true, sessionCount:0, skipBreaks:false, currentTodoId:null, todoTitle:null };
-var pomoEndsAt=0, pomoInterval=null;
-
-function sendPomodoroState(){
-  if(pomoFrame) post(pomoFrame,{chan:"pomo",type:"state",state:pomoState});
-  listeners.pomSync.forEach(function(cb){ try{ cb(pomoState); }catch(e){} });
+// ---- Pomodoro: the ONE timer engine (docs/app/timer-engine.js) is the single
+// source of truth for the whole web port. The floating frame renders state
+// pushed from here; there is no second state machine anywhere. Wall-clock
+// timestamps mean refresh, sleep and restart resume the exact elapsed time. ----
+var engine = null, pomoInterval = null, lastPomoSig = "";
+var engineStorage = {
+  get: function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+function ensureEngine() {
+  if (engine) return engine;
+  if (typeof createTimerEngine !== "function") return null;
+  engine = createTimerEngine({
+    storage: engineStorage,
+    onChange: function () { pushPomodoroState(); }
+  });
+  engine.load();
+  // One-time migration: the old web shim's "skip breaks" preference becomes
+  // auto-cycle off on the active profile (the engine default is auto-cycle on).
+  try {
+    var st0 = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+    if (st0 && st0.skipBreaks === true) {
+      engine.updateProfile(engine.getState().activeProfileId, { autoCycle: false });
+      delete st0.skipBreaks;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(st0));
+    }
+  } catch (e) {}
+  startPomoTicker();
+  pushPomodoroState();
+  return engine;
 }
-function startPomoTimer(){
-  if(pomoInterval) clearInterval(pomoInterval);
-  pomoState.isRunning=true;
-  if(!pomoEndsAt) pomoEndsAt=Date.now()+pomoState.remainingSeconds*1000;
-  pomoInterval=setInterval(function(){
-    var remain=Math.max(0, Math.ceil((pomoEndsAt-Date.now())/1000));
-    if(remain!==pomoState.remainingSeconds){ pomoState.remainingSeconds=remain; sendPomodoroState(); }
-    if(remain<=0){ clearInterval(pomoInterval); pomoInterval=null; pomoComplete(); }
-  },250);
+function startPomoTicker() {
+  if (pomoInterval) return;
+  pomoInterval = setInterval(function () {
+    if (!engine) return;
+    var st = engine.getState();
+    if (st.running || st.awaiting) { engine.tick(); pushPomodoroState(); }
+  }, 250);
 }
-function pausePomoTimer(){
-  if(pomoInterval){ clearInterval(pomoInterval); pomoInterval=null; }
-  if(pomoEndsAt) pomoState.remainingSeconds=Math.max(0, Math.ceil((pomoEndsAt-Date.now())/1000));
-  pomoEndsAt=0; pomoState.isRunning=false;
+function pomoSig(st) {
+  return st.state + "|" + st.mode + "|" + st.kind + "|" + (st.awaiting && st.awaiting.type);
 }
-function pomoComplete(){
-  if(pomoInterval){ clearInterval(pomoInterval); pomoInterval=null; }
-  pomoEndsAt=0; pomoState.isRunning=false;
-  if(!pomoState.isBreak){
-    pomoState.sessionCount++;
-    if(pomoState.skipBreaks){ pomoState.isBreak=false; pomoState.remainingSeconds=pomoState.focusSeconds; pomoState.totalSeconds=pomoState.focusSeconds; }
-    else{ pomoState.isBreak=true; var bm=(pomoState.sessionCount%4===0)?15:5; pomoState.remainingSeconds=bm*60; pomoState.totalSeconds=bm*60; }
-  } else { pomoState.isBreak=false; pomoState.remainingSeconds=pomoState.focusSeconds; pomoState.totalSeconds=pomoState.focusSeconds; }
-  pomoState.isStopped=false;
-  startPomoTimer();
-  sendPomodoroState();
-  sendNotification("Pomodoro", pomoState.isBreak?"Break time! 🍅":"Focus time! 🎯");
-}
-function pomoCommand(cmd){
-  if(cmd && cmd.indexOf("start:")===0){
-    var parts=cmd.split(":");
-    var mins=Math.max(1,parseInt(parts[1],10)||25);
-    pomoState.focusSeconds=mins*60;
-    pomoState.skipBreaks=parts[2]==="1";
-    pomoState.isBreak=false; pomoState.isStopped=false;
-    pomoState.remainingSeconds=pomoState.focusSeconds; pomoState.totalSeconds=pomoState.focusSeconds;
-    pomoEndsAt=0;
-    startPomoTimer();
-  } else if(cmd==="toggle"){
-    if(pomoState.isRunning) pausePomoTimer(); else startPomoTimer();
-  } else if(cmd==="skip"){
-    pomoComplete();
-  } else if(cmd==="stop"){
-    pausePomoTimer();
-    pomoState.isStopped=true; pomoState.isBreak=false;
+function pushPomodoroState() {
+  if (!engine) return;
+  var st = engine.getState();
+  st.active = pomodoroActiveFlag;
+  var sig = pomoSig(st);
+  if (sig !== lastPomoSig) {
+    var was = lastPomoSig.split("|");
+    if (lastPomoSig && !st.awaiting) {
+      if (was[1] === "focus" && st.mode === "break") sendNotification("Focus Timer", "Break time! ☕ Step away for a bit.");
+      else if (was[1] === "break" && st.mode === "focus") sendNotification("Focus Timer", "Break over. Back to focus 🍅");
+    }
+    lastPomoSig = sig;
   }
-  sendPomodoroState();
+  if (pomoFrame) post(pomoFrame, { chan: "pomo", type: "state", state: st });
+  listeners.pomSync.forEach(function (cb) { try { cb(st); } catch (e) {} });
 }
-function openPomodoro(){
-  if(!pomoWin){
-    var made=makeWin("fx-pomo","Floating Pomodoro · drag to move","pomodoro.html",320,478,"pomodoroPos",500);
-    pomoWin=made.win; pomoFrame=made.frame;
-    pomoFrame.addEventListener("load",function(){
-      post(pomoFrame,{chan:"pomo",type:"theme",theme:lastTheme});
-      post(pomoFrame,{chan:"pomo",type:"state",state:pomoState});
+function runPomoOp(cmd) {
+  var st = engine.getState();
+  if (typeof cmd === "string" && cmd.indexOf("start:") === 0) {
+    var parts = cmd.split(":");
+    var mins = Math.max(1, parseInt(parts[1], 10) || 25);
+    engine.startFocus({ minutes: mins });
+    if (parts[2] === "1") engine.updateProfile(engine.getState().activeProfileId, { autoCycle: false });
+    return;
+  }
+  if (typeof cmd === "string") {
+    if (cmd === "toggle") { st.running ? engine.pause() : (st.mode ? engine.resume() : engine.startFocus()); }
+    else if (cmd === "skip") { if (st.mode === "break") engine.skipBreak(); else if (st.mode) engine.reset(); }
+    else if (cmd === "stop") { if (st.mode) engine.reset(); }
+    else if (cmd === "finish") { if (st.mode) engine.finish(); }
+    return;
+  }
+  if (!cmd || !cmd.op) return;
+  switch (cmd.op) {
+    case "focus": engine.startFocus({ minutes: cmd.minutes, todoId: cmd.todoId }); break;
+    case "break": engine.startBreak(cmd.kind === "long" ? "long" : "short"); break;
+    case "stopwatch": engine.startStopwatch({ todoId: cmd.todoId }); break;
+    case "toggle": engine.startPauseToggle(); break;
+    case "skip": if (st.mode === "break") engine.skipBreak(); else if (st.mode) engine.reset(); break;
+    case "finish": if (st.mode) engine.finish(); break;
+    case "reset": engine.reset(); break;
+    case "adjust": engine.adjustRemaining(cmd.delta || 0); break;
+    case "resolve": engine.resolveAwaiting(cmd.choice); break;
+    case "config": engine.setConfig(cmd.patch || {}); break;
+    case "updateProfile": engine.updateProfile(cmd.id || engine.getState().activeProfileId, cmd.patch || {}); break;
+    case "confirmProfile": engine.confirmProfileSwitch(cmd.ok); break;
+  }
+}
+function pomoCommand(cmd) {
+  if (!ensureEngine()) return;
+  runPomoOp(cmd);
+  pushPomodoroState();
+}
+function openPomodoro() {
+  if (!pomoWin) {
+    var made = makeWin("fx-pomo", "Floating Pomodoro · drag to move", "pomodoro.html", 320, 505, "pomodoroPos", 545);
+    pomoWin = made.win; pomoFrame = made.frame;
+    pomoFrame.addEventListener("load", function () {
+      post(pomoFrame, { chan: "pomo", type: "theme", theme: lastTheme });
+      var st = engine ? engine.getState() : null;
+      if (st) { st.active = pomodoroActiveFlag; post(pomoFrame, { chan: "pomo", type: "state", state: st }); }
     });
   }
-  pomoWin.style.display="block";
-  pomodoroActiveFlag=true;
-  sendPomodoroState();
+  pomoWin.style.display = "block";
+  pomodoroActiveFlag = true;
+  ensureEngine();
   return Promise.resolve(true);
 }
-function closePomodoro(){
-  pomodoroActiveFlag=false;
-  if(pomoWin){ pomoWin.style.display="none"; }
+function closePomodoro() {
+  pomodoroActiveFlag = false;
+  if (pomoWin) { pomoWin.style.display = "none"; }
   fire("pomClosed");
   return Promise.resolve();
 }
-function getPomodoroState(){
-  var s={}; for(var k in pomoState) s[k]=pomoState[k];
-  s.active=pomodoroActiveFlag;
-  return Promise.resolve(s);
+function getPomodoroState() {
+  if (!ensureEngine()) return Promise.resolve({ active: pomodoroActiveFlag });
+  var st = engine.getState();
+  st.active = pomodoroActiveFlag;
+  return Promise.resolve(st);
 }
-function resizePomodoro(w,h){
-  if(!pomoWin) return;
-  pomoWin.style.width=w+"px";
-  pomoFrame.style.height=h+"px";
+function resizePomodoro(w, h) {
+  if (!pomoWin) return;
+  pomoWin.style.width = w + "px";
+  pomoFrame.style.height = h + "px";
 }
+// A clean page close is an interruption mid-session: record the time and let
+// the next load ask what to do. Crash/tab-kill is covered by load reconciliation.
+window.addEventListener("beforeunload", function () {
+  if (!engine) return;
+  var st = engine.getState();
+  if (st.mode && st.running) engine.interrupt("close");
+});
 function applyThemeEverywhere(theme){
   lastTheme=theme||"light";
   post(pipFrame,{chan:"pip",type:"theme",theme:lastTheme});
