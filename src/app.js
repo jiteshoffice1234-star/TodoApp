@@ -888,9 +888,14 @@ function saveTodo() {
   if (editingTodoId) {
     const todo = data.todos.find(t => t.id === editingTodoId);
     if (todo) {
+      // Keep the fields the edit form does not cover: wiping them here
+      // silently destroyed a todo's subtasks and its recurring rule every
+      // time the user edited the title or date.
       Object.assign(todo, {
         title, description, priority: selectedPriority, dueDate, tagIds, pinned,
-        subtasks: [], recurring, reminderAt,
+        subtasks: todo.subtasks || [],
+        recurring: todo.recurring || recurring,
+        reminderAt,
         reminderFired: false, updatedAt: Date.now()
       });
       showToast(`"${title}" updated`, '💾');
