@@ -1,5 +1,9 @@
 <div align="center">
   <h1>📋 Todo App</h1>
+  <p>
+    <a href="https://jiteshoffice1234-star.github.io/TodoApp/app/"><b>🌐 Open the Web App</b></a> ·
+    <a href="https://jiteshoffice1234-star.github.io/TodoApp/">📜 Daily Changes</a>
+  </p>
   <p><strong>A feature-rich cross-platform Todo application built with Flutter & Electron</strong></p>
   <p>
     <img src="https://img.shields.io/badge/Flutter-3.44+-02569B?logo=flutter&logoColor=white" alt="Flutter"/>
