@@ -863,7 +863,7 @@ if(KIND==="pip"){
   }
 
   function renderStats() {
-    query("sessions").then(function (res) {
+    window.pomodoroApi.query("sessions").then(function (res) {
       if (!res || !res.sessions) { statsBody.innerHTML = '<div class="stats-empty">No session data yet.</div>'; return; }
       var list = res.sessions;
       var now = new Date();
