@@ -198,15 +198,15 @@ body.is-break .start-btn { background: linear-gradient(135deg, var(--break), col
 
 /* ========== RUNNING VIEW (Pill) ========== */
 #pillView {
-  display: none; align-items: center; gap: 10px;
+  display: none; align-items: center; gap: 6px;
   background: var(--card); color: var(--text);
-  border-radius: 26px; padding: 7px 10px 7px 10px;
+  border-radius: 26px; padding: 7px 8px 7px 8px;
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   -webkit-app-region: drag;
   transition: background 0.3s ease, color 0.3s ease;
 }
-#pillView.active { display: flex; }
+#pillView.active { display: flex; width: 100%; box-sizing: border-box; justify-content: center; }
 
 .pill-ring {
   position: relative; width: 36px; height: 36px; flex-shrink: 0;
