@@ -191,6 +191,12 @@ An **APK** is the Android app installation file (like `.exe` on Windows).
 - Page transition animations via `animations` (OpenContainer API ready)
 - Voice input pulsing indicator
 
+### ⌨️ Keyboard Shortcuts (Electron Desktop)
+- `Ctrl+K` / `Cmd+K` — open or close the command palette
+- `N` — toggle the quick-action speed dial (when you're not typing in a field)
+- `Esc` — close the command palette, any open dialog, or the speed dial
+- `Enter` — add a todo from the quick-add bar, or save the open editor
+
 ### 📱 Additional
 - Android home screen widget (`home_widget` — experimental, requires platform testing)
 
