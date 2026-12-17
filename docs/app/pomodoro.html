@@ -338,6 +338,13 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
 .set-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--text); margin-bottom: 9px; }
 .set-row input { width: 72px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--chip); color: var(--text); font: inherit; text-align: right; }
 .set-note { text-align: center; font-size: 11px; color: var(--muted); min-height: 14px; margin-top: 6px; }
+.keys-open { display: block; width: 100%; margin-top: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--chip); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.keys-body { padding: 0 20px; }
+.keys-row { display: flex; justify-content: space-between; align-items: center; margin: 5px 0; }
+.keys-label { font-size: 12px; color: var(--text); }
+.keys-btn { min-width: 70px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--chip); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.keys-btn.capturing { border-color: var(--focus, #d33); color: var(--focus, #d33); }
+.keys-reset { display: block; width: 100%; margin-top: 8px; padding: 7px; border: 1px solid var(--border); border-radius: 10px; background: var(--chip); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
 .task-row { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 2px 0 10px; }
 .task-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
 #taskSelect { max-width: 200px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--chip); color: var(--text); font: inherit; font-size: 12px; }
@@ -499,6 +506,25 @@ if(KIND==="pip"){
       <label class="set-row">Daily target (min) <input type="number" id="setTarget" min="0" max="1440"></label>
       <button class="start-btn" id="setSave">Save settings</button>
       <div class="set-note" id="setNote"></div>
+      <button class="keys-open" id="keysOpen">Keyboard shortcuts</button>
+    </div>
+  </div>
+
+  <!-- KEYS VIEW -->
+  <div id="keysView" class="hidden">
+    <div class="setup-close" id="keysClose" title="Back">&#8592;</div>
+    <div class="setup-header"><span class="mode-icon">&#9000;&#65039;</span> Shortcuts</div>
+    <div class="keys-body">
+      <div class="keys-row"><span class="keys-label">Start / pause</span><button class="keys-btn" data-act="startPause"></button></div>
+      <div class="keys-row"><span class="keys-label">Reset</span><button class="keys-btn" data-act="reset"></button></div>
+      <div class="keys-row"><span class="keys-label">Skip / stop</span><button class="keys-btn" data-act="skip"></button></div>
+      <div class="keys-row"><span class="keys-label">Finish phase</span><button class="keys-btn" data-act="finish"></button></div>
+      <div class="keys-row"><span class="keys-label">+5 min</span><button class="keys-btn" data-act="plus"></button></div>
+      <div class="keys-row"><span class="keys-label">&#8722;5 min</span><button class="keys-btn" data-act="minus"></button></div>
+      <div class="keys-row"><span class="keys-label">New manual entry</span><button class="keys-btn" data-act="newEntry"></button></div>
+      <div class="keys-row"><span class="keys-label">Close / dismiss</span><button class="keys-btn" data-act="escape"></button></div>
+      <button class="keys-reset" id="keysReset">Reset to defaults</button>
+      <div class="set-note" id="keysNote">Click a key, then press the new one.</div>
     </div>
   </div>
 
@@ -997,6 +1023,73 @@ if(KIND==="pip"){
     settingsView.classList.add('hidden');
     setupView.classList.remove('hidden');
   });
+  var keysOpenBtn = document.getElementById('keysOpen');
+  var keysView = document.getElementById('keysView');
+  var keysClose = document.getElementById('keysClose');
+  var keysReset = document.getElementById('keysReset');
+  var keysNote = document.getElementById('keysNote');
+  var DEFAULT_KEYS = { startPause: 'Space', reset: 'r', skip: 's', finish: 'f', plus: '+', minus: '-', newEntry: 'n', escape: 'Escape' };
+  var keysCapturing = null;
+  function renderKeys() {
+    var sc = (st && st.shortcuts) || DEFAULT_KEYS;
+    var btns = keysView.querySelectorAll('.keys-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var act = btns[i].getAttribute('data-act');
+      if (keysCapturing === act) {
+        btns[i].textContent = 'press a key\u2026';
+        btns[i].classList.add('capturing');
+      } else {
+        btns[i].textContent = sc[act] || DEFAULT_KEYS[act];
+        btns[i].classList.remove('capturing');
+      }
+    }
+  }
+  function showKeys() {
+    settingsView.classList.add('hidden');
+    setupView.classList.add('hidden');
+    keysView.classList.remove('hidden');
+    renderKeys();
+  }
+  function hideKeys() {
+    keysView.classList.add('hidden');
+    showSettings();
+  }
+  keysOpenBtn.addEventListener('click', function (e) { e.stopPropagation(); showKeys(); });
+  keysClose.addEventListener('click', function (e) { e.stopPropagation(); keysCapturing = null; hideKeys(); });
+  keysReset.addEventListener('click', function (e) {
+    e.stopPropagation();
+    cmdBus.send({ op: 'setShortcuts', patch: Object.assign({}, DEFAULT_KEYS) });
+    keysCapturing = null;
+    renderKeys();
+    keysNote.textContent = 'Back to the default keys.';
+  });
+  keysView.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('.keys-btn') : null;
+    if (!btn) return;
+    e.stopPropagation();
+    keysCapturing = btn.getAttribute('data-act');
+    renderKeys();
+    keysNote.textContent = 'Now press the key for \u201C' + btn.textContent.replace('press a key\u2026', '') + '\u201D. Esc cancels.';
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!keysCapturing) return;
+    if (keysView.classList.contains('hidden')) { keysCapturing = null; return; }
+    var tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') return;
+    var act = keysCapturing;
+    keysCapturing = null;
+    if (e.key === 'Escape') { renderKeys(); keysNote.textContent = 'Kept the old key.'; return; }
+    var key = e.key === ' ' ? 'Space' : e.key;
+    var patch = {};
+    patch[act] = key;
+    cmdBus.send({ op: 'setShortcuts', patch: patch });
+    renderKeys();
+    keysNote.textContent = 'Saved: ' + act + ' \u2192 ' + key;
+  }, true);
+
   setSave.addEventListener('click', function () {
     function num(el, lo, hi, dflt) { var v = parseInt(el.value, 10); if (isNaN(v)) v = dflt; return Math.max(lo, Math.min(hi, v)); }
     cmdBus.send({ op: 'config', patch: {
@@ -1169,6 +1262,7 @@ if(KIND==="pip"){
     else if (k === (sc.finish || 'f')) { cmdBus.send({ op: 'finish' }); }
     else if (k === (sc.plus || '+')) { cmdBus.send({ op: 'adjust', delta: 5 }); }
     else if (k === (sc.minus || '-')) { cmdBus.send({ op: 'adjust', delta: -5 }); }
+    else if (k === (sc.newEntry || 'n')) { if (!e.repeat) showHistory(); }
     else if (!setupView.classList.contains('hidden')) {
       if (e.key === 'ArrowUp') setMinutes((startMinutes || 50) + 5);
       else if (e.key === 'ArrowDown') setMinutes((startMinutes || 50) - 5);

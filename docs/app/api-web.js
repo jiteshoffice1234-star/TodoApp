@@ -194,6 +194,7 @@ function runPomoOp(cmd) {
     case "adjust": engine.adjustRemaining(cmd.delta || 0); break;
     case "resolve": engine.resolveAwaiting(cmd.choice); break;
     case "config": engine.setConfig(cmd.patch || {}); break;
+    case "setShortcuts": engine.setShortcuts(cmd.patch || {}); break;
     case "updateProfile": engine.updateProfile(cmd.id || engine.getState().activeProfileId, cmd.patch || {}); break;
     case "confirmProfile": engine.confirmProfileSwitch(cmd.ok); break;
     case "session:update": engine.updateSession(cmd.id, cmd.patch || {}); break;
