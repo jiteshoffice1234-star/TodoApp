@@ -257,6 +257,13 @@ function pomoQuery(d) {
       for (var i = 0; i < todos.length; i++) if (todos[i] && todos[i].id != null) titles[todos[i].id] = todos[i].title || todos[i].text || "";
       answer({ sessions: engine.getSessions(50), todoTitles: titles });
     });
+  } else if (d.q === "todos") {
+    getData().then(function (ud) {
+      var out = [];
+      var todos = (ud && ud.todos) || [];
+      for (var i = 0; i < todos.length; i++) if (todos[i] && todos[i].id != null) out.push({ id: todos[i].id, title: todos[i].title || todos[i].text || "" });
+      answer({ todos: out });
+    });
   } else {
     answer(null);
   }
