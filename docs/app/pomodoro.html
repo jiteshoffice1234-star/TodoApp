@@ -334,6 +334,10 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
 .stats-bars { display: flex; gap: 5px; align-items: flex-end; height: 64px; margin-bottom: 2px; }
 .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
 .bar { width: 100%; background: var(--focus); border-radius: 3px 3px 0 0; opacity: .8; min-height: 2px; }
+.settings-body { padding: 10px 16px 14px; }
+.set-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--text); margin-bottom: 9px; }
+.set-row input { width: 72px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--chip); color: var(--text); font: inherit; text-align: right; }
+.set-note { text-align: center; font-size: 11px; color: var(--muted); min-height: 14px; margin-top: 6px; }
 .bar-day { font-size: 8px; opacity: .55; margin-top: 3px; }
 .stats-caption { font-size: 9px; opacity: .55; text-align: center; margin-top: 4px; }
 .stats-empty { font-size: 11px; opacity: .6; text-align: center; padding: 18px 0; }
@@ -465,6 +469,7 @@ if(KIND==="pip"){
     <button class="start-btn ghost" id="stopwatchBtn">⏱ Stopwatch</button>
     <button class="start-btn ghost" id="historyBtn">🕘 History</button>
     <button class="start-btn ghost" id="statsBtn">📊 Stats</button>
+    <button class="start-btn ghost" id="settingsBtn">⚙️ Settings</button>
   </div>
 
   <!-- STATS VIEW -->
@@ -472,6 +477,21 @@ if(KIND==="pip"){
     <div class="setup-close" id="statsClose" title="Back">←</div>
     <div class="setup-header"><span class="mode-icon">📊</span> Stats</div>
     <div class="stats-body" id="statsBody"></div>
+  </div>
+
+  <!-- SETTINGS VIEW -->
+  <div id="settingsView" class="hidden">
+    <div class="setup-close" id="settingsClose" title="Back">←</div>
+    <div class="setup-header"><span class="mode-icon">⚙️</span> Settings</div>
+    <div class="settings-body">
+      <label class="set-row">Focus (min) <input type="number" id="setFocus" min="1" max="480"></label>
+      <label class="set-row">Short break (min) <input type="number" id="setShort" min="1" max="240"></label>
+      <label class="set-row">Long break (min) <input type="number" id="setLong" min="1" max="480"></label>
+      <label class="set-row">Long break every <input type="number" id="setEvery" min="1" max="24"></label>
+      <label class="set-row">Daily target (min) <input type="number" id="setTarget" min="0" max="1440"></label>
+      <button class="start-btn" id="setSave">Save settings</button>
+      <div class="set-note" id="setNote"></div>
+    </div>
   </div>
 
   <!-- HISTORY VIEW -->
@@ -910,6 +930,44 @@ if(KIND==="pip"){
   statsClose.addEventListener('click', function () {
     statsView.classList.add('hidden');
     setupView.classList.remove('hidden');
+  });
+
+  var settingsBtn = document.getElementById('settingsBtn');
+  var settingsView = document.getElementById('settingsView');
+  var settingsClose = document.getElementById('settingsClose');
+  var setFocus = document.getElementById('setFocus');
+  var setShort = document.getElementById('setShort');
+  var setLong = document.getElementById('setLong');
+  var setEvery = document.getElementById('setEvery');
+  var setTarget = document.getElementById('setTarget');
+  var setSave = document.getElementById('setSave');
+  var setNote = document.getElementById('setNote');
+  function showSettings() {
+    var c = (st && st.config) || {};
+    setFocus.value = c.focusMinutes != null ? c.focusMinutes : 50;
+    setShort.value = c.shortBreakMinutes != null ? c.shortBreakMinutes : 10;
+    setLong.value = c.longBreakMinutes != null ? c.longBreakMinutes : 15;
+    setEvery.value = c.longBreakEvery != null ? c.longBreakEvery : 4;
+    setTarget.value = c.dailyTargetMinutes != null ? c.dailyTargetMinutes : 720;
+    setNote.textContent = '';
+    setupView.classList.add('hidden');
+    settingsView.classList.remove('hidden');
+  }
+  settingsBtn.addEventListener('click', showSettings);
+  settingsClose.addEventListener('click', function () {
+    settingsView.classList.add('hidden');
+    setupView.classList.remove('hidden');
+  });
+  setSave.addEventListener('click', function () {
+    function num(el, lo, hi, dflt) { var v = parseInt(el.value, 10); if (isNaN(v)) v = dflt; return Math.max(lo, Math.min(hi, v)); }
+    cmdBus.send({ op: 'config', patch: {
+      focusMinutes: num(setFocus, 1, 480, 50),
+      shortBreakMinutes: num(setShort, 1, 240, 10),
+      longBreakMinutes: num(setLong, 1, 480, 15),
+      longBreakEvery: num(setEvery, 1, 24, 4),
+      dailyTargetMinutes: num(setTarget, 0, 1440, 720)
+    } });
+    setNote.textContent = 'Saved';
   });
   var historyClose = document.getElementById('historyClose');
   var historyList = document.getElementById('historyList');
