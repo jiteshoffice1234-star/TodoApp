@@ -195,6 +195,9 @@ function runPomoOp(cmd) {
     case "config": engine.setConfig(cmd.patch || {}); break;
     case "updateProfile": engine.updateProfile(cmd.id || engine.getState().activeProfileId, cmd.patch || {}); break;
     case "confirmProfile": engine.confirmProfileSwitch(cmd.ok); break;
+    case "session:update": engine.updateSession(cmd.id, cmd.patch || {}); break;
+    case "session:delete": engine.deleteSession(cmd.id); break;
+    case "manual:add": engine.addManualEntry({ minutes: cmd.minutes, note: cmd.note, todoId: cmd.todoId }); break;
   }
 }
 function pomoCommand(cmd) {
@@ -241,6 +244,25 @@ window.addEventListener("beforeunload", function () {
   var st = engine.getState();
   if (st.mode && st.running) engine.interrupt("close");
 });
+// The floating frame asks the parent's engine (the single source of truth)
+// for data that is not part of the live state, e.g. the session list.
+function pomoQuery(d) {
+  if (!ensureEngine()) return;
+  var reqId = d.reqId;
+  function answer(data) {
+    post(pomoFrame, { chan: "pomo", type: "result", reqId: reqId, data: data });
+  }
+  if (d.q === "sessions") {
+    getData().then(function (ud) {
+      var titles = {};
+      var todos = (ud && ud.todos) || [];
+      for (var i = 0; i < todos.length; i++) if (todos[i] && todos[i].id != null) titles[todos[i].id] = todos[i].title || todos[i].text || "";
+      answer({ sessions: engine.getSessions(50), todoTitles: titles });
+    });
+  } else {
+    answer(null);
+  }
+}
 function applyThemeEverywhere(theme){
   lastTheme=theme||"light";
   post(pipFrame,{chan:"pip",type:"theme",theme:lastTheme});
@@ -255,6 +277,7 @@ window.addEventListener("message", function(e){
     if(d.type==="close") closePip();
   } else if(d.chan==="pomo"){
     if(d.type==="command") pomoCommand(d.cmd);
+    else if(d.type==="query") pomoQuery(d);
     else if(d.type==="close") closePomodoro();
     else if(d.type==="resize") resizePomodoro(d.w, d.h);
   }

@@ -308,6 +308,58 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
 .prompt-btn:hover { transform: translateY(-1px); }
 .prompt-btn.primary { background: var(--focus); border-color: var(--focus); color: #fff; }
 body.is-break .prompt-btn.primary { background: var(--break); border-color: var(--break); }
+
+/* ---- history view ---- */
+#historyView {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: var(--card); padding: 16px 16px 14px;
+  display: flex; flex-direction: column; text-align: center; z-index: 5;
+  box-sizing: border-box;
+}
+#historyView.hidden { display: none; }
+.history-list {
+  flex: 1; overflow-y: auto; text-align: left;
+  display: flex; flex-direction: column; gap: 5px; padding: 4px 1px;
+  -webkit-app-region: no-drag;
+}
+.h-empty { font-size: 11.5px; color: var(--muted); padding: 18px 8px; }
+.h-row {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--chip); border: 1px solid var(--border); border-radius: 10px;
+  padding: 7px 8px; font-size: 11px; flex: none;
+}
+.h-row.editing { flex-wrap: wrap; }
+.h-icon { font-size: 13px; flex: none; }
+.h-meta { flex: 1; min-width: 0; }
+.h-line { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-sub { color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.h-btn {
+  flex: none; width: 24px; height: 24px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--card); color: var(--muted);
+  font-size: 11px; cursor: pointer; padding: 0;
+}
+.h-btn:hover { color: var(--text); }
+.h-edit { display: flex; gap: 5px; width: 100%; margin-top: 5px; }
+.h-edit input, .h-edit select {
+  flex: 1; min-width: 0; font-size: 11px; padding: 4px 6px;
+  border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text);
+}
+.h-edit input[type=number] { flex: 0 0 58px; }
+.h-edit button {
+  flex: none; padding: 4px 8px; font-size: 11px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer;
+}
+.h-edit button.primary { background: var(--focus); border-color: var(--focus); color: #fff; }
+.manual-row { display: flex; gap: 6px; margin-top: 10px; flex: none; }
+.manual-row input {
+  flex: 1; min-width: 0; font-size: 11.5px; padding: 7px 8px;
+  border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--text);
+}
+.manual-row input[type=number] { flex: 0 0 58px; }
+.manual-row button {
+  flex: none; padding: 7px 12px; font-size: 12px; font-weight: 700; border-radius: 10px;
+  border: 1px solid var(--focus); background: var(--focus); color: #fff; cursor: pointer;
+}
 </style>
 <script>
 /* Bridge for the pip / pomodoro pages when they run inside the web port's
@@ -317,6 +369,7 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
 (function(){
 "use strict";
 var cbs={};
+var qSeq=0;
 var KIND=(/pomodoro\.html$/.test(location.pathname)) ? "pomo" : "pip";
 
 function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)||"{}"); }catch(e){ return {}; } }
@@ -332,6 +385,7 @@ window.addEventListener("message", function(e){
   } else {
     if(d.type==="state" && cbs.state) cbs.state(d.state);
     if(d.type==="theme" && cbs.theme) cbs.theme(d.theme);
+    if(d.type==="result" && cbs.results && cbs.results[d.reqId]) { cbs.results[d.reqId](d.data); delete cbs.results[d.reqId]; }
   }
 });
 
@@ -349,7 +403,8 @@ if(KIND==="pip"){
     sendCommand:function(cmd){ send({type:"command", cmd:cmd}); },
     resizeWindow:function(w,h){ send({type:"resize", w:w, h:h}); },
     getSettings:function(){ return Promise.resolve(lsGet("todoapp-web-settings")); },
-    saveSettings:function(s){ lsSet("todoapp-web-settings", s||{}); return Promise.resolve(); }
+    saveSettings:function(s){ lsSet("todoapp-web-settings", s||{}); return Promise.resolve(); },
+    query:function(q){ return new Promise(function(res){ var id="q"+(++qSeq); cbs.results=cbs.results||{}; cbs.results[id]=res; send({type:"query", q:q, reqId:id}); }); }
   };
 }
 })();
@@ -388,6 +443,19 @@ if(KIND==="pip"){
 
     <button class="start-btn" id="startBtn">▶ Start Focus</button>
     <button class="start-btn ghost" id="stopwatchBtn">⏱ Stopwatch</button>
+    <button class="start-btn ghost" id="historyBtn">🕘 History</button>
+  </div>
+
+  <!-- HISTORY VIEW -->
+  <div id="historyView" class="hidden">
+    <div class="setup-close" id="historyClose" title="Back">←</div>
+    <div class="setup-header"><span class="mode-icon">🕘</span> History</div>
+    <div class="history-list" id="historyList"></div>
+    <div class="manual-row">
+      <input type="number" id="manualMins" min="1" max="720" placeholder="min" />
+      <input type="text" id="manualNote" placeholder="note (optional)" maxlength="80" />
+      <button id="manualAdd">+ Add</button>
+    </div>
   </div>
 
   <!-- RUNNING VIEW (Pill) -->
@@ -752,6 +820,129 @@ if(KIND==="pip"){
     e.stopPropagation();
     withSwitchConfirm({ op: 'focus', minutes: startMinutes || 50 }, 'Start focus?');
   });
+  // ---- history view ----
+  var historyBtn = document.getElementById('historyBtn');
+  var historyView = document.getElementById('historyView');
+  var historyClose = document.getElementById('historyClose');
+  var historyList = document.getElementById('historyList');
+  var manualMins = document.getElementById('manualMins');
+  var manualNote = document.getElementById('manualNote');
+  var manualAdd = document.getElementById('manualAdd');
+  var lastHistoryData = null, historyTimer = null, editingId = null;
+  var MODE_INFO = {
+    focus: { icon: '🍅', name: 'Focus' },
+    break: { icon: '☕', name: 'Break' },
+    stopwatch: { icon: '⏱', name: 'Stopwatch' },
+    manual: { icon: '✎', name: 'Manual' }
+  };
+  var STATUSES = ['complete', 'interrupted', 'skipped', 'manual'];
+  function fmtClock(ms) {
+    var m = Math.max(1, Math.round(ms / 60000));
+    if (m >= 60) { var h = Math.floor(m / 60); return h + 'h ' + String(m % 60).padStart(2, '0') + 'm'; }
+    return m + 'm';
+  }
+  function fmtWhen(ts) {
+    var d = new Date(ts), now = new Date();
+    var hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    if (d.toDateString() === now.toDateString()) return 'today ' + hm;
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm;
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function renderHistory(data) {
+    if (!data) return;
+    historyList.innerHTML = '';
+    var sessions = data.sessions || [];
+    var titles = data.todoTitles || {};
+    if (!sessions.length) {
+      historyList.innerHTML = '<div class="h-empty">No sessions yet. Start a focus or add a manual entry below.</div>';
+      return;
+    }
+    sessions.forEach(function (s) {
+      var info = MODE_INFO[s.mode] || { icon: '•', name: s.mode || 'Session' };
+      var row = document.createElement('div');
+      if (editingId === s.id) {
+        row.className = 'h-row editing';
+        row.innerHTML =
+          '<span class="h-icon">' + info.icon + '</span>' +
+          '<div class="h-edit">' +
+          '<input type="number" min="1" max="720" value="' + Math.max(1, Math.round(s.elapsedMs / 60000)) + '" id="em_' + s.id + '" />' +
+          '<select id="es_' + s.id + '">' +
+          STATUSES.map(function (st) { return '<option value="' + st + '"' + (st === s.status ? ' selected' : '') + '>' + st + '</option>'; }).join('') +
+          '</select>' +
+          '<button id="esave_' + s.id + '" class="primary">Save</button>' +
+          '<button id="ecancel_' + s.id + '">✕</button>' +
+          '</div>';
+        row.querySelector('#esave_' + s.id).addEventListener('click', function (e) {
+          e.stopPropagation();
+          var mins = parseInt(document.getElementById('em_' + s.id).value, 10);
+          var status = document.getElementById('es_' + s.id).value;
+          if (!mins || mins < 1) return;
+          editingId = null;
+          cmdBus.send({ op: 'session:update', id: s.id, patch: { elapsedMinutes: mins, status: status } });
+          refreshHistory(500);
+        });
+        row.querySelector('#ecancel_' + s.id).addEventListener('click', function (e) {
+          e.stopPropagation();
+          editingId = null;
+          renderHistory(lastHistoryData);
+        });
+      } else {
+        var todo = s.todoId && titles[s.todoId] ? titles[s.todoId] : '';
+        row.className = 'h-row';
+        row.innerHTML =
+          '<span class="h-icon">' + info.icon + '</span>' +
+          '<div class="h-meta">' +
+          '<div class="h-line">' + esc(info.name + ' · ' + fmtClock(s.elapsedMs) + ' · ' + (s.status || '')) + '</div>' +
+          '<div class="h-sub">' + esc(fmtWhen(s.startedAt) + (todo ? ' · ' + todo : '') + (s.note ? ' · ' + s.note : '')) + '</div>' +
+          '</div>' +
+          '<button class="h-btn" title="Edit">✎</button>' +
+          '<button class="h-btn" title="Delete">✕</button>';
+        var btns = row.querySelectorAll('.h-btn');
+        btns[0].addEventListener('click', function (e) { e.stopPropagation(); editingId = s.id; renderHistory(lastHistoryData); });
+        btns[1].addEventListener('click', function (e) {
+          e.stopPropagation();
+          showConfirm('Delete this session?', 'It is removed from your history permanently.', function () {
+            cmdBus.send({ op: 'session:delete', id: s.id });
+            refreshHistory(500);
+          });
+        });
+      }
+      historyList.appendChild(row);
+    });
+  }
+  function refreshHistory(delay) {
+    clearTimeout(historyTimer);
+    historyTimer = setTimeout(function () {
+      window.pomodoroApi.query('sessions').then(function (d) { lastHistoryData = d; renderHistory(d); });
+    }, delay || 0);
+  }
+  function showHistory() {
+    editingId = null;
+    setupView.classList.add('hidden');
+    historyView.classList.remove('hidden');
+    refreshHistory(0);
+  }
+  function showSetup() {
+    editingId = null;
+    historyView.classList.add('hidden');
+    setupView.classList.remove('hidden');
+  }
+  historyBtn.addEventListener('click', function (e) { e.stopPropagation(); showHistory(); });
+  historyClose.addEventListener('click', function (e) { e.stopPropagation(); showSetup(); });
+  manualAdd.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var mins = parseInt(manualMins.value, 10);
+    if (!mins || mins < 1) { manualMins.focus(); return; }
+    cmdBus.send({ op: 'manual:add', minutes: mins, note: (manualNote.value || '').trim() || null });
+    manualMins.value = ''; manualNote.value = '';
+    refreshHistory(500);
+  });
+  manualMins.addEventListener('keydown', function (e) { if (e.key === 'Enter') manualAdd.click(); });
+
   stopwatchBtn.addEventListener('click', function (e) {
     e.stopPropagation();
     withSwitchConfirm({ op: 'stopwatch' }, 'Start stopwatch?');
