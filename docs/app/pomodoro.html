@@ -673,19 +673,28 @@ if(KIND==="pip"){
     }
   }
 
+  var lastPromptSig = null;
   cmdBus.onState(function (s) {
     if (!s) return;
     st = s;
 
     if (s.awaiting) {
       var p = awaitingPrompt(s.awaiting);
-      setPrompt(p.title, p.sub, p.actions.map(function (a) {
-        return {
-          label: a.label, primary: a.primary,
-          run: (function (choice) { return function () { cmdBus.send({ op: 'resolve', choice: choice }); }; })(a.choice)
-        };
-      }));
+      var sig = s.awaiting.type + '|' + p.title + '|' + p.actions.map(function (a) { return a.label; }).join(',');
+      // The engine notifies roughly every second while anything runs; rebuild
+      // the prompt only when its question actually changes, or clicks land on
+      // buttons that get replaced mid-press.
+      if (sig !== lastPromptSig) {
+        lastPromptSig = sig;
+        setPrompt(p.title, p.sub, p.actions.map(function (a) {
+          return {
+            label: a.label, primary: a.primary,
+            run: (function (choice) { return function () { cmdBus.send({ op: 'resolve', choice: choice }); }; })(a.choice)
+          };
+        }));
+      }
     } else if (!confirmAction) {
+      lastPromptSig = null;
       hidePrompt();
     }
 
