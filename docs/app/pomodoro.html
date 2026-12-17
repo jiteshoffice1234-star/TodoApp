@@ -245,10 +245,7 @@ body.is-break .pill-ring .ring-fill { stroke: var(--break); }
   transition: all 0.18s ease; flex-shrink: 0;
 }
 .pill-btn:hover { transform: scale(1.12); }
-.pill-extra {
-  opacity: 0; width: 0; margin: 0; transition: opacity 0.2s ease, width 0.2s ease, margin 0.2s ease;
-}
-body:hover .pill-extra { opacity: 1; width: 28px; margin: 0 2px; }
+.pill-extra { margin: 0 2px; }
 #pillSkip { font-size: 10px; }
 #pillSkip:hover { background: var(--break); color: #fff; }
 #pillClose:hover { background: var(--focus); color: #fff; }
@@ -453,7 +450,7 @@ if(KIND==="pip"){
   var RING_C = 565.49;   // 2*pi*90 for the setup ring
   var PILL_C = 94.25;    // 2*pi*15 for the pill ring
   var SETUP_SIZE = [320, 505];
-  var PILL_SIZE = [210, 52];
+  var PILL_SIZE = [276, 52];
   var MIN_MIN = 1, MAX_MIN = 480, RING_MAX = 240;
 
   var api = window.pomodoroApi || {
