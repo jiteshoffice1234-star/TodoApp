@@ -100,16 +100,16 @@ footer a{color:#8f8f9e}
 </style></head><body>
 <header><h1>TodoApp · daily changes</h1>
 <div class="sub">Every change lands on master the same night it is made. This page regenerates automatically after each nightly run.</div>
-<div class="stats"><span><b>__TOTAL__</b> commits</span><span><b>__DAYS__</b> days</span><span><b>__FILES__</b> file changes</span><span>updated __NOW__</span></div></header>
+<div class="stats"><span><b>__TOTAL__</b> commits</span><span><b>__DAYCOUNT__</b> days</span><span><b>__FILES__</b> file changes</span><span>updated __NOW__</span></div></header>
 <main>
-__DAYS__
+__DAYSHTML__
 </main>
 <footer>Generated from git history · <a href="__REPO__">github.com/jiteshoffice1234-star/TodoApp</a></footer>
 </body></html>
 """
-page = (page.replace("__TOTAL__", str(total)).replace("__DAYS__", str(len(days)))
+page = (page.replace("__TOTAL__", str(total)).replace("__DAYCOUNT__", str(len(days)))
             .replace("__FILES__", str(total_files)).replace("__NOW__", esc(now))
-            .replace("__DAYS__", "\n".join(day_blocks)).replace("__REPO__", REPO))
+            .replace("__DAYSHTML__", "\n".join(day_blocks)).replace("__REPO__", REPO))
 
 os.makedirs("docs", exist_ok=True)
 for name in ("docs/index.html", "docs/changelog.html"):
