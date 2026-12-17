@@ -350,7 +350,7 @@ function createTimerEngine(opts) {
     if (!a) { save(); return; }
     var t = nowFn();
     if (a.mode === "focus" || a.mode === "stopwatch") {
-      var snapshot = { remainingMs: a.targetMs > 0 ? Math.max(0, a.targetMs - elapsedOf(a, t)) : 0, todoId: a.todoId, elapsedMs: Math.round(elapsedOf(a, t)), reason: reason || "close" };
+      var snapshot = { mode: a.mode, kind: a.kind, remainingMs: a.targetMs > 0 ? Math.max(0, a.targetMs - elapsedOf(a, t)) : 0, todoId: a.todoId, elapsedMs: Math.round(elapsedOf(a, t)), reason: reason || "close" };
       recordSession(a, t, "interrupted", { endedAt: t });
       clearActive();
       data.awaiting = { type: "interrupt", snapshot: snapshot };
@@ -365,8 +365,12 @@ function createTimerEngine(opts) {
     if (!aw) return;
     if (aw.type === "interrupt") {
       if (choice === "continue") {
-        var target = aw.snapshot && aw.snapshot.remainingMs > 0 ? aw.snapshot.remainingMs : profile().focusMinutes * 60000;
-        beginPhase(aw.snapshot && aw.snapshot.mode === "stopwatch" ? "stopwatch" : "focus", null, target, aw.snapshot ? aw.snapshot.todoId : null);
+        if (aw.snapshot && aw.snapshot.mode === "stopwatch") {
+          beginPhase("stopwatch", null, 0, aw.snapshot ? aw.snapshot.todoId : null, aw.snapshot.elapsedMs || 0);
+        } else {
+          var target = aw.snapshot && aw.snapshot.remainingMs > 0 ? aw.snapshot.remainingMs : profile().focusMinutes * 60000;
+          beginPhase("focus", null, target, aw.snapshot ? aw.snapshot.todoId : null);
+        }
       } else if (choice === "break") {
         data.awaiting = null;
         startBreak("short");
