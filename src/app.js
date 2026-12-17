@@ -162,7 +162,9 @@ function showToast(message, icon = '✓', duration = 3000, undoCallback = null) 
     undoBtn.textContent = '↩ Undo';
     undoBtn.onclick = () => { undoCallback(); if (toast.parentNode) toast.remove(); };
     toast.appendChild(undoBtn);
-    toast.style.animation = `toastIn 0.3s ease, toastOut 0.3s ease ${duration}ms forwards`;
+    // Use the stylesheet's real keyframe names (toastIn/toastOut don't
+    // exist there), so undo toasts slide in and out like every other toast.
+    toast.style.animation = `toastSlideIn 0.3s var(--ease-spring), toastSlideOut 0.3s var(--ease-smooth) ${duration}ms forwards`;
   }
   container.appendChild(toast);
   setTimeout(() => { if (toast.parentNode) toast.remove(); }, duration + 300);
