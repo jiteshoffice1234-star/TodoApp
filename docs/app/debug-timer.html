@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Timer debug</title></head>
+<body style="font-family:monospace;background:#111;color:#0f0;padding:12px">
+<pre id="o">loading…</pre>
+<script>
+function esc(s){return s==null?'null':s;}
+function dump(){
+  var lines=[];
+  lines.push('wall='+Date.now()+' iso='+(new Date()).toISOString());
+  try{ lines.push('timer-v1='+esc(localStorage.getItem('todoapp-timer-v1'))); }catch(e){ lines.push('timer-v1 ERR '+e); }
+  try{ lines.push('settings='+esc(localStorage.getItem('todoapp-web-settings'))); }catch(e){}
+  try{ lines.push('data='+esc((localStorage.getItem('todoapp-web-data')||'').slice(0,300))); }catch(e){}
+  document.getElementById('o').textContent=lines.join('\n\n');
+}
+dump(); setInterval(dump,1000);
+</script></body></html>
