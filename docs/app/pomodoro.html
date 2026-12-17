@@ -519,6 +519,7 @@ if(KIND==="pip"){
   var PILL_C = 94.25;    // 2*pi*15 for the pill ring
   var SETUP_SIZE = [320, 505];
   var PILL_SIZE = [276, 52];
+  var PROMPT_PILL_H = 216; // pill window grows to fit a prompt card, then shrinks back
   var MIN_MIN = 1, MAX_MIN = 480, RING_MAX = 240;
 
   var api = window.pomodoroApi || {
@@ -790,7 +791,7 @@ if(KIND==="pip"){
         popEl(pillTimer, 'pulse');
         _pulseTimer = setTimeout(function () { pillTimer.classList.remove('pulse'); }, 220);
       }
-      applySize(PILL_SIZE[0], PILL_SIZE[1]);
+      applySize(PILL_SIZE[0], promptOverlay.classList.contains('hidden') ? PILL_SIZE[1] : PROMPT_PILL_H);
     }
   });
 
