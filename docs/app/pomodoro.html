@@ -338,6 +338,12 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
 .set-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--text); margin-bottom: 9px; }
 .set-row input { width: 72px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--chip); color: var(--text); font: inherit; text-align: right; }
 .set-note { text-align: center; font-size: 11px; color: var(--muted); min-height: 14px; margin-top: 6px; }
+#settingsView, #keysView {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: var(--card); padding: 14px 0 14px;
+  z-index: 6; overflow-y: auto; box-sizing: border-box;
+}
+#settingsView.hidden, #keysView.hidden { display: none; }
 .keys-open { display: block; width: 100%; margin-top: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--chip); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
 .keys-body { padding: 0 20px; }
 .keys-row { display: flex; justify-content: space-between; align-items: center; margin: 5px 0; }
