@@ -836,7 +836,7 @@ if(KIND==="pip"){
     manual: { icon: '✎', name: 'Manual' }
   };
   var STATUSES = ['complete', 'interrupted', 'skipped', 'manual'];
-  function fmtClock(ms) {
+  function fmtMin(ms) {
     var m = Math.max(1, Math.round(ms / 60000));
     if (m >= 60) { var h = Math.floor(m / 60); return h + 'h ' + String(m % 60).padStart(2, '0') + 'm'; }
     return m + 'm';
@@ -896,7 +896,7 @@ if(KIND==="pip"){
         row.innerHTML =
           '<span class="h-icon">' + info.icon + '</span>' +
           '<div class="h-meta">' +
-          '<div class="h-line">' + esc(info.name + ' · ' + fmtClock(s.elapsedMs) + ' · ' + (s.status || '')) + '</div>' +
+          '<div class="h-line">' + esc(info.name + ' · ' + fmtMin(s.elapsedMs) + ' · ' + (s.status || '')) + '</div>' +
           '<div class="h-sub">' + esc(fmtWhen(s.startedAt) + (todo ? ' · ' + todo : '') + (s.note ? ' · ' + s.note : '')) + '</div>' +
           '</div>' +
           '<button class="h-btn" title="Edit">✎</button>' +
