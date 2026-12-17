@@ -317,6 +317,26 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
   box-sizing: border-box;
 }
 #historyView.hidden { display: none; }
+
+#statsView {
+  position: absolute;
+  inset: 0;
+  background: var(--card);
+  z-index: 5;
+  overflow-y: auto;
+}
+#statsView.hidden { display: none; }
+.stats-body { padding: 10px 14px 14px; }
+.stats-summary { display: flex; gap: 8px; justify-content: space-around; margin-bottom: 12px; }
+.stat-block { text-align: center; }
+.stat-num { font-size: 15px; font-weight: 700; }
+.stat-label { font-size: 9px; opacity: .65; text-transform: uppercase; letter-spacing: .5px; }
+.stats-bars { display: flex; gap: 5px; align-items: flex-end; height: 64px; margin-bottom: 2px; }
+.bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.bar { width: 100%; background: var(--focus); border-radius: 3px 3px 0 0; opacity: .8; min-height: 2px; }
+.bar-day { font-size: 8px; opacity: .55; margin-top: 3px; }
+.stats-caption { font-size: 9px; opacity: .55; text-align: center; margin-top: 4px; }
+.stats-empty { font-size: 11px; opacity: .6; text-align: center; padding: 18px 0; }
 .history-list {
   flex: 1; overflow-y: auto; text-align: left;
   display: flex; flex-direction: column; gap: 5px; padding: 4px 1px;
@@ -444,6 +464,14 @@ if(KIND==="pip"){
     <button class="start-btn" id="startBtn">▶ Start Focus</button>
     <button class="start-btn ghost" id="stopwatchBtn">⏱ Stopwatch</button>
     <button class="start-btn ghost" id="historyBtn">🕘 History</button>
+    <button class="start-btn ghost" id="statsBtn">📊 Stats</button>
+  </div>
+
+  <!-- STATS VIEW -->
+  <div id="statsView" class="hidden">
+    <div class="setup-close" id="statsClose" title="Back">←</div>
+    <div class="setup-header"><span class="mode-icon">📊</span> Stats</div>
+    <div class="stats-body" id="statsBody"></div>
   </div>
 
   <!-- HISTORY VIEW -->
@@ -824,6 +852,65 @@ if(KIND==="pip"){
   // ---- history view ----
   var historyBtn = document.getElementById('historyBtn');
   var historyView = document.getElementById('historyView');
+  var statsBtn = document.getElementById('statsBtn');
+  var statsClose = document.getElementById('statsClose');
+  var statsView = document.getElementById('statsView');
+  var statsBody = document.getElementById('statsBody');
+
+  function fmtDay(ts) {
+    var d = new Date(ts);
+    return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()];
+  }
+
+  function renderStats() {
+    query("sessions").then(function (res) {
+      if (!res || !res.sessions) { statsBody.innerHTML = '<div class="stats-empty">No session data yet.</div>'; return; }
+      var list = res.sessions;
+      var now = new Date();
+      var midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      var days = [];
+      for (var i = 6; i >= 0; i--) days.push({ start: midnight - i * 86400000, min: 0, count: 0 });
+      var todayMin = 0, todayCount = 0, weekMin = 0;
+      for (var j = 0; j < list.length; j++) {
+        var x = list[j];
+        if (x.mode !== "focus" || x.status !== "complete") continue;
+        var m = Math.round((x.elapsedMs || 0) / 60000);
+        for (var k = 0; k < 7; k++) {
+          if (x.startedAt >= days[k].start && x.startedAt < days[k].start + 86400000) {
+            days[k].min += m; days[k].count++; weekMin += m;
+            if (k === 6) { todayMin += m; todayCount++; }
+            break;
+          }
+        }
+      }
+      var max = 1;
+      for (k = 0; k < 7; k++) if (days[k].min > max) max = days[k].min;
+      var bars = '';
+      for (k = 0; k < 7; k++) {
+        var h = Math.round(days[k].min / max * 50);
+        var lbl = fmtDay(days[k].start);
+        bars += '<div class="bar-col"><div class="bar" style="height:' + h + 'px" title="' + lbl + ': ' + days[k].min + 'm"></div><div class="bar-day">' + lbl + '</div></div>';
+      }
+      var zero = (todayMin === 0 && todayCount === 0 && weekMin === 0);
+      statsBody.innerHTML =
+        '<div class="stats-summary">'
+        + '<div class="stat-block"><div class="stat-num">' + todayMin + 'm</div><div class="stat-label">focus today</div></div>'
+        + '<div class="stat-block"><div class="stat-num">' + todayCount + '</div><div class="stat-label">done today</div></div>'
+        + '<div class="stat-block"><div class="stat-num">' + weekMin + 'm</div><div class="stat-label">last 7 days</div></div>'
+        + '</div>'
+        + (zero ? '' : '<div class="stats-bars">' + bars + '</div><div class="stats-caption">complete focus minutes, last 7 days</div>');
+    });
+  }
+
+  statsBtn.addEventListener('click', function () {
+    setupView.classList.add('hidden');
+    statsView.classList.remove('hidden');
+    renderStats();
+  });
+  statsClose.addEventListener('click', function () {
+    statsView.classList.add('hidden');
+    setupView.classList.remove('hidden');
+  });
   var historyClose = document.getElementById('historyClose');
   var historyList = document.getElementById('historyList');
   var manualMins = document.getElementById('manualMins');
