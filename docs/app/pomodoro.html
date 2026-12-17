@@ -682,6 +682,7 @@ if(KIND==="pip"){
       case 'toggle': engine.startPauseToggle(); break;
       case 'skip': if (s.mode === 'break') engine.skipBreak(); else if (s.mode) engine.reset(); break;
       case 'finish': if (s.mode) engine.finish(); break;
+      case 'stop': if (s.mode) engine.reset(); break;
       case 'adjust': engine.adjustRemaining(c.delta || 0); break;
       case 'resolve': engine.resolveAwaiting(c.choice); break;
       case 'config': engine.setConfig(c.patch || {}); break;
