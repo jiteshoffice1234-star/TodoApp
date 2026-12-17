@@ -130,6 +130,12 @@ function ensureEngine() {
   } catch (e) {}
   startPomoTicker();
   pushPomodoroState();
+  // Restore the floating pill when a session or prompt survives a reload;
+  // stay closed on a plain idle so a deliberately closed window stays closed.
+  try {
+    var st = engine.getState();
+    if (st && st.state && st.state !== "idle" && !document.getElementById("fx-pomo")) openPomodoro();
+  } catch (e) {}
   return engine;
 }
 function startPomoTicker() {
