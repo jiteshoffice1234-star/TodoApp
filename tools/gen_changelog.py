@@ -98,7 +98,7 @@ main{max-width:760px;margin:0 auto;padding:4px 20px}
 footer{max-width:760px;margin:30px auto 0;padding:0 20px;color:#6d6d7c;font-size:12px}
 footer a{color:#8f8f9e}
 </style></head><body>
-<header><h1>TodoApp · daily changes</h1>
+<header><h1>TodoApp · daily changes</h1><div style="margin-top:6px;font-size:13px"><a style="color:#7aa2ff" href="todo.html">Open the app &rarr;</a></div>
 <div class="sub">Every change lands on master the same night it is made. This page regenerates automatically after each nightly run.</div>
 <div class="stats"><span><b>__TOTAL__</b> commits</span><span><b>__DAYCOUNT__</b> days</span><span><b>__FILES__</b> file changes</span><span>updated __NOW__</span></div></header>
 <main>
