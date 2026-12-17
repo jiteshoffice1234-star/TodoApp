@@ -238,13 +238,10 @@ function resizePomodoro(w, h) {
   pomoWin.style.width = w + "px";
   pomoFrame.style.height = h + "px";
 }
-// A clean page close is an interruption mid-session: record the time and let
-// the next load ask what to do. Crash/tab-kill is covered by load reconciliation.
-window.addEventListener("beforeunload", function () {
-  if (!engine) return;
-  var st = engine.getState();
-  if (st.mode && st.running) engine.interrupt("close");
-});
+// Page unload never records an interruption: the wall-clock engine and the load
+// reconciliation own persistence. A refresh resumes seamlessly; a long absence is
+// reconciled by timestamp math on next load (crossed finish -> silent complete,
+// 2h+ -> missed prompt).
 // The floating frame asks the parent's engine (the single source of truth)
 // for data that is not part of the live state, e.g. the session list.
 function pomoQuery(d) {
