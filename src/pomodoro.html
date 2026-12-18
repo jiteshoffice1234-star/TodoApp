@@ -279,12 +279,96 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
 @media (prefers-reduced-motion: reduce) {
   #pillView.active, body.is-break #pillView.active { animation: none; }
 }
+
+/* ========== EXPANDED VIEW (Phase 2) ========== */
+#expandedView {
+  display: none; width: 100%; height: 100%;
+  background: var(--card); color: var(--text);
+  border-radius: 20px; padding: 16px 16px 12px;
+  box-shadow: var(--shadow); border: 1px solid var(--border);
+  -webkit-app-region: drag; flex-direction: column; overflow: hidden;
+}
+#expandedView.active { display: flex; }
+.exp-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-shrink: 0; }
+.exp-time { font-size: 34px; font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.exp-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-top: 3px; }
+.exp-head .spacer { flex: 1; }
+.exp-btn {
+  -webkit-app-region: no-drag; border: none; background: var(--chip); color: var(--text);
+  border-radius: 10px; padding: 6px 11px; font-size: 12px; cursor: pointer; flex-shrink: 0;
+  transition: all 0.18s ease;
+}
+.exp-btn:hover { background: var(--chip-active); color: var(--chip-active-text); }
+.exp-btn.primary { background: var(--focus); color: #fff; }
+body.is-break .exp-btn.primary { background: var(--break); }
+.exp-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-shrink: 0; }
+.exp-tab {
+  -webkit-app-region: no-drag; flex: 1; border: none; background: var(--chip); color: var(--muted);
+  padding: 7px 0; border-radius: 10px; font-size: 10px; font-weight: 700;
+  letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
+}
+.exp-tab.active { background: var(--chip-active); color: var(--chip-active-text); }
+.exp-panel { display: none; -webkit-app-region: no-drag; flex: 1; overflow-y: auto; min-height: 0; }
+.exp-panel.active { display: block; }
+.ses-row {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  background: var(--chip); border-radius: 12px; margin-bottom: 6px; font-size: 12px;
+}
+.ses-emoji { font-size: 14px; flex-shrink: 0; }
+.ses-main { flex: 1; min-width: 0; }
+.ses-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ses-sub { color: var(--muted); font-size: 10px; margin-top: 2px; }
+.ses-status { font-size: 9px; padding: 2px 7px; border-radius: 999px; background: var(--border); color: var(--muted); letter-spacing: 1px; text-transform: uppercase; flex-shrink: 0; }
+.ses-status.complete { background: var(--break); color: #fff; }
+.ses-status.interrupted, .ses-status.skipped { background: var(--focus); color: #fff; }
+.ses-x { border: none; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; padding: 2px 4px; flex-shrink: 0; }
+.ses-x:hover { color: var(--focus); }
+.ses-x.danger { color: var(--focus); font-weight: 700; }
+.ses-edit { display: flex; gap: 6px; align-items: center; }
+.ses-edit input, .manual-row input {
+  -webkit-app-region: no-drag; border: 1px solid var(--border); background: var(--card); color: var(--text);
+  border-radius: 8px; padding: 4px 8px; font-size: 12px; outline: none; min-width: 0;
+}
+.ses-edit .e-min { width: 56px; }
+.ses-edit .e-note { flex: 1; width: auto; }
+.ses-edit select {
+  -webkit-app-region: no-drag; border: 1px solid var(--border); background: var(--card); color: var(--text);
+  border-radius: 8px; padding: 4px 6px; font-size: 11px; outline: none;
+}
+.stat-card { background: var(--chip); border-radius: 14px; padding: 12px; }
+.stat-num { font-size: 20px; font-weight: 600; }
+.stat-cap { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.target-card { background: var(--chip); border-radius: 14px; padding: 12px; margin-bottom: 8px; }
+.target-bar { height: 8px; background: var(--track); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+.target-fill { height: 100%; background: var(--focus); border-radius: 999px; transition: width 0.4s ease; }
+body.is-break .target-fill { background: var(--break); }
+.set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.set-field { background: var(--chip); border-radius: 12px; padding: 9px 10px; }
+.set-field label { display: block; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.set-field input {
+  width: 100%; border: none; background: transparent; color: var(--text);
+  font-size: 14px; font-weight: 600; outline: none; -webkit-app-region: no-drag;
+}
+.new-row { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.manual-row { display: flex; gap: 6px; margin-top: 10px; }
+.manual-row input { flex: 1; }
+.prompt-bar {
+  display: none; gap: 6px; align-items: center; padding: 8px 10px;
+  border-radius: 12px; background: var(--chip); margin-bottom: 10px; flex-shrink: 0;
+  -webkit-app-region: no-drag; font-size: 12px; flex-wrap: wrap;
+}
+.prompt-bar.on { display: flex; }
+.prompt-bar .pq { flex-basis: 100%; font-weight: 600; margin-bottom: 2px; }
+.empty-note { color: var(--muted); font-size: 11px; text-align: center; padding: 14px 0; }
+
 </style>
 </head>
 <body class="theme-light">
   <!-- SETUP VIEW -->
   <div id="setupView">
     <button class="setup-close" id="setupClose" title="Close">✕</button>
+    <button class="setup-close" id="setupExpand" title="Open timer panel" style="right: 52px;">▦</button>
     <div class="setup-header"><span class="mode-icon">🍅</span> Focus Timer</div>
 
     <div class="ring-wrap">
@@ -342,7 +426,48 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
     </div>
     <button class="pill-btn" id="pillPlay" title="Pause/Resume">⏸</button>
     <button class="pill-btn pill-extra" id="pillSkip" title="Skip to next">⏭</button>
+    <button class="pill-btn pill-extra" id="pillExpand" title="Expand panel">▣</button>
     <button class="pill-btn pill-extra" id="pillClose" title="Stop & close">✕</button>
+  </div>
+
+  <!-- EXPANDED VIEW (Phase 2): history, stats and settings over the engine in main -->
+  <div id="expandedView">
+    <div class="exp-head">
+      <div>
+        <div class="exp-time" id="expTime">50:00</div>
+        <div class="exp-label" id="expLabel">Idle</div>
+      </div>
+      <div class="spacer"></div>
+      <button class="exp-btn" id="expPlay" title="Start / pause">&#9654;</button>
+      <button class="exp-btn" id="expCollapse" title="Back to the compact pill">&#9636;</button>
+    </div>
+    <div class="prompt-bar" id="expPrompt"></div>
+    <div class="exp-tabs">
+      <button class="exp-tab active" data-tab="history">History</button>
+      <button class="exp-tab" data-tab="stats">Stats</button>
+      <button class="exp-tab" data-tab="settings">Settings</button>
+    </div>
+    <div class="exp-panel active" id="panel-history"></div>
+    <div class="exp-panel" id="panel-stats"></div>
+    <div class="exp-panel" id="panel-settings">
+      <div class="new-row">
+        <button class="exp-btn primary" id="newFocus">&#9654; Focus</button>
+        <button class="exp-btn" id="newBreak">&#9749; Break</button>
+        <button class="exp-btn" id="newStopwatch">&#9201; Stopwatch</button>
+      </div>
+      <div class="set-grid">
+        <div class="set-field"><label>Focus (min)</label><input id="cfgFocus" type="number" min="1" max="480"></div>
+        <div class="set-field"><label>Short break (min)</label><input id="cfgShort" type="number" min="1" max="240"></div>
+        <div class="set-field"><label>Long break (min)</label><input id="cfgLong" type="number" min="1" max="480"></div>
+        <div class="set-field"><label>Long break every</label><input id="cfgEvery" type="number" min="1" max="24"></div>
+        <div class="set-field"><label>Daily target (h)</label><input id="cfgTarget" type="number" min="0" max="24"></div>
+        <div class="set-field"><label>Manual entry (min)</label><input id="manualMin" type="number" min="1" max="1440" placeholder="30"></div>
+      </div>
+      <div class="manual-row">
+        <input id="manualNote" placeholder="What was it for? (optional)" maxlength="80">
+        <button class="exp-btn" id="manualAdd">Add</button>
+      </div>
+    </div>
   </div>
 
 <script>
@@ -378,6 +503,11 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
     resizeWindow: (w, h) => Promise.resolve(),
     getSettings: () => Promise.resolve({}),
     saveSettings: (s) => Promise.resolve(),
+    fullState: () => Promise.resolve(null),
+    op: () => Promise.resolve(),
+    sessions: () => Promise.resolve([]),
+    stats: () => Promise.resolve(null),
+    setMode: () => Promise.resolve(),
   };
 
   let selectedMinutes = 25;
@@ -386,14 +516,15 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
   let sessionCount = 0;
   let _lastSec = -1;
   let _pulseTimer = null;
-  let _lastW = 0, _lastH = 0;
+  let _lastW = 0, _lastH = 0, _lastR = false;
 
   // Resize only when the size actually changes: repeating the same resize on
   // every state sync makes the pill flicker and burns CPU for nothing.
-  function applySize(w, h) {
-    if (_lastW === w && _lastH === h) return;
-    _lastW = w; _lastH = h;
-    api.resizeWindow(w, h);
+  function applySize(w, h, resizable) {
+    const r = !!resizable;
+    if (_lastW === w && _lastH === h && _lastR === r) return;
+    _lastW = w; _lastH = h; _lastR = r;
+    api.resizeWindow(w, h, r);
   }
 
   // ---- Setup helpers ----
@@ -481,6 +612,9 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
 
   // Right-click closes
   document.addEventListener('contextmenu', (e) => {
+    // Right-click still closes the window, but not from a text field,
+    // where right-click paste is expected behaviour.
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     e.preventDefault();
     api.closePomodoro();
   });
@@ -498,7 +632,12 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
     sessionCount = state.sessionCount || 0;
     setSessionDots();
 
+    // An interruption / break-skip / missed-transition prompt needs a real
+    // choice; the compact pill has no room for it, so the panel opens itself.
+    if (state.awaiting && !expanded) openExpanded();
+
     if (state.isStopped) {
+      if (expanded) return; // the panel already shows idle; don't yank the view
       // Back to setup
       isRunning = false;
       isBreak = false;
@@ -565,6 +704,273 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
   setupRing.style.strokeDashoffset = '0';
   updateSetup();
   setSessionDots();
+
+  // ---- Phase 2: expanded panel (history / stats / settings) on the engine ----
+  const expandedView = document.getElementById('expandedView');
+  const expTime = document.getElementById('expTime');
+  const expLabel = document.getElementById('expLabel');
+  const expPlayBtn = document.getElementById('expPlay');
+  const expCollapse = document.getElementById('expCollapse');
+  const expPrompt = document.getElementById('expPrompt');
+  const expTabs = document.querySelectorAll('.exp-tab');
+  const cfgFocus = document.getElementById('cfgFocus');
+  const cfgShort = document.getElementById('cfgShort');
+  const cfgLong = document.getElementById('cfgLong');
+  const cfgEvery = document.getElementById('cfgEvery');
+  const cfgTarget = document.getElementById('cfgTarget');
+  const expPanels = {
+    history: document.getElementById('panel-history'),
+    stats: document.getElementById('panel-stats'),
+    settings: document.getElementById('panel-settings')
+  };
+  let expanded = false;
+  let expPoll = null;
+  let fullState = null;
+  let statsData = null;
+  let sessionsList = [];
+  let savedExpandedSize = null;
+
+  function eop(name, args) {
+    return api.op ? api.op(name, args || []) : Promise.resolve();
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function fmtHM(min) {
+    if (min >= 60) { const h = Math.floor(min / 60); return h + 'h' + (min % 60 ? ' ' + (min % 60) + 'm' : ''); }
+    return min + ' min';
+  }
+
+  function awaitingChoices(type) {
+    if (type === 'interrupt') return [['continue', 'Continue focus'], ['break', 'Take a break'], ['reset', 'Reset']];
+    if (type === 'break_skip') return [['next_focus', 'Start next focus'], ['stay', 'Stay paused']];
+    if (type === 'missed') return [['focus', 'Start focus'], ['break', 'Take a break'], ['dismiss', 'Dismiss']];
+    return [];
+  }
+  function renderPrompt(aw) {
+    expPrompt.innerHTML = '';
+    if (!aw) { expPrompt.classList.remove('on'); return; }
+    const q = document.createElement('div');
+    q.className = 'pq';
+    q.textContent = aw.type === 'interrupt' ? 'Focus was interrupted. What now?'
+      : aw.type === 'break_skip' ? 'Skip this break?'
+      : aw.type === 'missed' ? 'You were away a while. Pick up where?' : '';
+    expPrompt.appendChild(q);
+    awaitingChoices(aw.type).forEach(function (pair) {
+      const b = document.createElement('button');
+      b.className = 'exp-btn';
+      b.textContent = pair[1];
+      b.addEventListener('click', function (e) { e.stopPropagation(); eop('resolveAwaiting', [pair[0]]).then(refreshAll); });
+      expPrompt.appendChild(b);
+    });
+    expPrompt.classList.add('on');
+  }
+
+  function pollOnce() {
+    if (!api.fullState) return Promise.resolve(null);
+    return api.fullState().then(function (s) {
+      if (s) { fullState = s; renderFull(); }
+      return s;
+    }).catch(function () { return null; });
+  }
+  function renderFull() {
+    const s = fullState;
+    const isBreak = s.mode === 'break';
+    document.body.classList.toggle('is-break', isBreak);
+    const defMin = s.config && s.config.focusMinutes ? s.config.focusMinutes : 50;
+    const sec = s.mode === 'stopwatch' ? Math.floor(s.elapsedMs / 1000) : Math.ceil((s.mode ? s.remainingMs : defMin * 60000) / 1000);
+    expTime.textContent = formatTime(sec);
+    expLabel.textContent = s.awaiting ? 'Waiting for you'
+      : s.mode === 'stopwatch' ? 'Stopwatch'
+      : isBreak ? (s.kind === 'long' ? 'Long break' : 'Break')
+      : s.mode ? 'Focus' : 'Idle';
+    expPlayBtn.textContent = '\u23F8';
+    if (s.running) expPlayBtn.textContent = '\u23F8'; else expPlayBtn.textContent = '\u25B6';
+    renderPrompt(s.awaiting);
+  }
+
+  function renderHistory() {
+    const panel = expPanels.history;
+    if (!sessionsList.length) {
+      panel.innerHTML = '<div class="empty-note">No sessions yet. Start a focus or add a manual entry.</div>';
+      return;
+    }
+    panel.innerHTML = '';
+    sessionsList.forEach(function (s) {
+      const emoji = s.mode === 'stopwatch' ? '\u23F1' : s.mode === 'break' ? '\u2615' : s.mode === 'manual' ? '\u270D' : '\uD83C\uDF45';
+      const mins = Math.max(1, Math.round(s.elapsedMs / 60000));
+      const d = new Date(s.startedAt);
+      const whenTxt = d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const row = document.createElement('div');
+      row.className = 'ses-row';
+      row.innerHTML =
+        '<span class="ses-emoji">' + emoji + '</span>' +
+        '<div class="ses-main"><div class="ses-title">' + (s.note ? mins + ' min \u00B7 ' + esc(s.note) : mins + ' min') + '</div>' +
+        '<div class="ses-sub">' + whenTxt + '</div></div>' +
+        '<span class="ses-status ' + esc(s.status) + '">' + esc(s.status) + '</span>' +
+        '<button class="ses-x" data-act="edit" title="Edit">\u270E</button>' +
+        '<button class="ses-x" data-act="del" title="Delete">\u2715</button>';
+      row.querySelector('[data-act="edit"]').addEventListener('click', function (e) {
+        e.stopPropagation(); renderEditRow(s, row);
+      });
+      const del = row.querySelector('[data-act="del"]');
+      del.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (!del.classList.contains('danger')) {
+          del.classList.add('danger'); del.textContent = 'Sure?';
+          setTimeout(function () {
+            if (del.isConnected) { del.classList.remove('danger'); del.textContent = '\u2715'; }
+          }, 3000);
+          return;
+        }
+        eop('deleteSession', [s.id]).then(refreshAll);
+      });
+      panel.appendChild(row);
+    });
+  }
+  function renderEditRow(s, row) {
+    const mins = Math.max(1, Math.round(s.elapsedMs / 60000));
+    const statuses = ['complete', 'interrupted', 'skipped', 'manual'];
+    row.innerHTML =
+      '<span class="ses-emoji">\u270E</span>' +
+      '<div class="ses-main ses-edit">' +
+      '<input class="e-min" type="number" min="1" value="' + mins + '">' +
+      '<input class="e-note" type="text" maxlength="80" placeholder="note" value="' + esc(s.note || '') + '">' +
+      '<select class="e-status">' + statuses.map(function (st) {
+        return '<option value="' + st + '"' + (st === s.status ? ' selected' : '') + '>' + st + '</option>';
+      }).join('') + '</select></div>' +
+      '<button class="ses-x" data-act="save" title="Save">\u2714</button>' +
+      '<button class="ses-x" data-act="cancel" title="Cancel">\u21A9</button>';
+    row.querySelector('[data-act="cancel"]').addEventListener('click', function (e) { e.stopPropagation(); renderHistory(); });
+    row.querySelector('[data-act="save"]').addEventListener('click', function (e) {
+      e.stopPropagation();
+      const m = parseInt(row.querySelector('.e-min').value, 10);
+      const note = row.querySelector('.e-note').value.trim();
+      const st = row.querySelector('.e-status').value;
+      if (!m || m < 1) return;
+      eop('updateSession', [s.id, { elapsedMinutes: m, note: note || null, status: st }]).then(refreshAll);
+    });
+  }
+
+  function statCard(num, cap) {
+    return '<div class="stat-card"><div class="stat-num">' + num + '</div><div class="stat-cap">' + cap + '</div></div>';
+  }
+  function renderStats() {
+    const panel = expPanels.stats;
+    if (!statsData) { panel.innerHTML = '<div class="empty-note">Loading stats\u2026</div>'; return; }
+    const target = statsData.dailyTargetMinutes || 0;
+    const pct = target ? Math.min(100, Math.round(statsData.todayMinutes / target * 100)) : 0;
+    const c = statsData.counts || {};
+    panel.innerHTML =
+      '<div class="target-card"><div class="stat-num">' + fmtHM(statsData.todayMinutes) + '</div><div class="stat-cap">Today</div>' +
+      '<div class="target-bar"><div class="target-fill" style="width:' + pct + '%"></div></div>' +
+      '<div class="stat-cap">Target ' + fmtHM(target) + ' \u00B7 ' + pct + '%</div></div>' +
+      '<div class="stat-grid">' +
+      statCard(fmtHM(statsData.weekMinutes), 'This week') +
+      statCard(fmtHM(statsData.monthMinutes), 'This month') +
+      statCard(statsData.streakDays + 'd', 'Streak') +
+      statCard(fmtHM(Math.round((statsData.longestSessionMs || 0) / 60000)), 'Longest') +
+      statCard((c.complete || 0) + ' \u2713 \u00B7 ' + (c.interrupted || 0) + ' \u23F8', 'Completed / paused') +
+      statCard((c.skipped || 0) + ' \u293C \u00B7 ' + (c.manual || 0) + ' \u270D', 'Skipped / manual') +
+      '</div>';
+  }
+
+  function fillSettings() {
+    if (!fullState || !fullState.config) return;
+    const c = fullState.config;
+    cfgFocus.value = c.focusMinutes;
+    cfgShort.value = c.shortBreakMinutes;
+    cfgLong.value = c.longBreakMinutes;
+    cfgEvery.value = c.longBreakEvery;
+    cfgTarget.value = Math.round((c.dailyTargetMinutes || 0) / 60);
+  }
+  function saveConfig() {
+    const h = parseInt(cfgTarget.value, 10) || 0;
+    eop('setConfig', [{
+      focusMinutes: parseInt(cfgFocus.value, 10),
+      shortBreakMinutes: parseInt(cfgShort.value, 10),
+      longBreakMinutes: parseInt(cfgLong.value, 10),
+      longBreakEvery: parseInt(cfgEvery.value, 10),
+      dailyTargetMinutes: h * 60
+    }]).then(refreshAll);
+  }
+
+  function refreshAll() {
+    const p = pollOnce();
+    if (api.stats) api.stats().then(function (x) { statsData = x; if (expanded) renderStats(); });
+    if (api.sessions) api.sessions(40).then(function (x) { sessionsList = x || []; if (expanded) renderHistory(); });
+    p.then(function () { if (expanded) fillSettings(); });
+  }
+
+  function openExpanded() {
+    if (expanded) return;
+    expanded = true;
+    expandedView.classList.add('active');
+    setupView.classList.add('hidden');
+    pillView.classList.remove('active');
+    if (api.setMode) api.setMode('expanded');
+    const w = savedExpandedSize && savedExpandedSize[0] >= 300 ? Math.round(savedExpandedSize[0]) : 452;
+    const h = savedExpandedSize && savedExpandedSize[1] >= 320 ? Math.round(savedExpandedSize[1]) : 560;
+    applySize(w, h, true);
+    refreshAll();
+    if (expPoll) clearInterval(expPoll);
+    expPoll = setInterval(pollOnce, 1000);
+  }
+  function closeExpanded() {
+    if (!expanded) return;
+    expanded = false;
+    if (expPoll) { clearInterval(expPoll); expPoll = null; }
+    expandedView.classList.remove('active');
+    if (api.setMode) api.setMode('compact');
+    const s = fullState;
+    if (s && s.mode) { pillView.classList.add('active'); applySize(210, 52, false); }
+    else { setupView.classList.remove('hidden'); applySize(320, 462, false); }
+  }
+
+  expPlayBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (fullState && fullState.awaiting) return; // the prompt owns the choice
+    eop('startPauseToggle');
+  });
+  expCollapse.addEventListener('click', function (e) { e.stopPropagation(); closeExpanded(); });
+  expTabs.forEach(function (t) {
+    t.addEventListener('click', function (e) {
+      e.stopPropagation();
+      expTabs.forEach(function (x) { x.classList.toggle('active', x === t); });
+      Object.keys(expPanels).forEach(function (k) { expPanels[k].classList.toggle('active', k === t.dataset.tab); });
+      if (t.dataset.tab !== 'settings') refreshAll();
+    });
+  });
+  [cfgFocus, cfgShort, cfgLong, cfgEvery, cfgTarget].forEach(function (inp) {
+    inp.addEventListener('change', function () { saveConfig(); });
+  });
+  document.getElementById('newFocus').addEventListener('click', function (e) { e.stopPropagation(); eop('startFocus', [{}]).then(refreshAll); });
+  document.getElementById('newBreak').addEventListener('click', function (e) {
+    e.stopPropagation();
+    const kind = fullState && fullState.nextBreakKind === 'long' ? 'long' : 'short';
+    eop('startBreak', [kind]).then(refreshAll);
+  });
+  document.getElementById('newStopwatch').addEventListener('click', function (e) { e.stopPropagation(); eop('startStopwatch', [{}]).then(refreshAll); });
+  document.getElementById('manualAdd').addEventListener('click', function (e) {
+    e.stopPropagation();
+    const m = parseInt(document.getElementById('manualMin').value, 10);
+    if (!m || m < 1) return;
+    const note = document.getElementById('manualNote').value.trim();
+    eop('addManualEntry', [{ minutes: m, note: note || null }]).then(function () {
+      document.getElementById('manualMin').value = '';
+      document.getElementById('manualNote').value = '';
+      refreshAll();
+    });
+  });
+  document.getElementById('setupExpand').addEventListener('click', function (e) { e.stopPropagation(); openExpanded(); });
+  document.getElementById('pillExpand').addEventListener('click', function (e) { e.stopPropagation(); openExpanded(); });
+
+  api.getSettings().then(function (settings) {
+    if (settings && Array.isArray(settings.expandedSize) && settings.expandedSize.length === 2) {
+      savedExpandedSize = settings.expandedSize;
+    }
+  }).catch(function () {});
+
 })();
 </script>
 </body>

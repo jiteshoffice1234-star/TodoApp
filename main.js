@@ -500,6 +500,7 @@ ipcMain.handle('pomodoro:get-settings', () => {
   const settings = getSetting('pomodoroSettings') || {};
   settings.savedDuration = getSetting('pomodoroSavedDuration');
   settings.isStopped = !timerEngine.getState().mode;
+  settings.expandedSize = getSetting('pomodoroExpandedSize');
   return settings;
 });
 
@@ -508,15 +509,22 @@ ipcMain.handle('pomodoro:save-settings', (_, settings) => {
   return true;
 });
 
-ipcMain.handle('pomodoro:resize', (_, width, height) => {
+ipcMain.handle('pomodoro:resize', (_, width, height, resizable) => {
   if (pomodoroWindow && !pomodoroWindow.isDestroyed()) {
     // Relax the minimum size so the small pill can actually shrink below the
-    // window's initial 280x280 minimum, then size it exactly.
+    // window's initial 280x280 minimum, then size it exactly. The expanded
+    // panel instead stays user-resizable with a sane minimum, and its last
+    // size is remembered for the next open.
     const w = Math.max(60, Math.round(width));
     const h = Math.max(30, Math.round(height));
-    pomodoroWindow.setMinimumSize(w, h);
+    pomodoroWindow.setMinimumSize(resizable ? 300 : w, resizable ? 320 : h);
     pomodoroWindow.setSize(w, h);
-    pomodoroWindow.setResizable(false);
+    pomodoroWindow.setResizable(!!resizable);
+    if (resizable) {
+      try { saveSetting('pomodoroExpandedSize', [w, h]); } catch (e) {}
+    }
+    // A resize can push the window past the screen edge; keep it grabbable.
+    try { clampToWorkArea(pomodoroWindow); } catch (e) {}
   }
   return true;
 });

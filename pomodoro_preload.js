@@ -19,8 +19,8 @@ contextBridge.exposeInMainWorld('pomodoroApi', {
   saveSettings: (settings) => {
     ipcRenderer.invoke('pomodoro:save-settings', settings);
   },
-  resizeWindow: (width, height) => {
-    return ipcRenderer.invoke('pomodoro:resize', width, height);
+  resizeWindow: (width, height, resizable) => {
+    return ipcRenderer.invoke('pomodoro:resize', width, height, !!resizable);
   },
   // Phase 2 additions: direct access to the engine that now lives in the
   // main process (source of truth for every surface).
