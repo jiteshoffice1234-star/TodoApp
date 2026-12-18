@@ -437,6 +437,21 @@ if(KIND==="pip"){
     closePip:function(){ send({type:"close"}); }
   };
 } else {
+  /* Standalone (opened directly, no parent frame): answer queries from this
+     page's own storage so History / Stats / the task picker still load. */
+  function localQuery(q){
+    if(q==="sessions"){
+      var d=lsGet("todoapp-timer-v1"), ud=lsGet("todoapp-web-data"), titles={}, todos=(ud&&ud.todos)||[];
+      for(var i=0;i<todos.length;i++) if(todos[i]&&todos[i].id!=null) titles[todos[i].id]=todos[i].title||todos[i].text||"";
+      return {sessions:(d&&d.sessions)||[], todoTitles:titles};
+    }
+    if(q==="todos"){
+      var ud2=lsGet("todoapp-web-data"), out=[], todos2=(ud2&&ud2.todos)||[];
+      for(var j=0;j<todos2.length;j++) if(todos2[j]&&todos2[j].id!=null) out.push({id:todos2[j].id,title:todos2[j].title||todos2[j].text||""});
+      return {todos:out};
+    }
+    return {};
+  }
   window.pomodoroApi={
     onState:function(cb){ cbs.state=cb; },
     onTheme:function(cb){ cbs.theme=cb; },
@@ -445,7 +460,7 @@ if(KIND==="pip"){
     resizeWindow:function(w,h){ send({type:"resize", w:w, h:h}); },
     getSettings:function(){ return Promise.resolve(lsGet("todoapp-web-settings")); },
     saveSettings:function(s){ lsSet("todoapp-web-settings", s||{}); return Promise.resolve(); },
-    query:function(q){ return new Promise(function(res){ var id="q"+(++qSeq); cbs.results=cbs.results||{}; cbs.results[id]=res; send({type:"query", q:q, reqId:id}); }); }
+    query:function(q){ if(window.parent===window) return Promise.resolve(localQuery(q)); return new Promise(function(res){ var id="q"+(++qSeq); cbs.results=cbs.results||{}; cbs.results[id]=res; send({type:"query", q:q, reqId:id}); }); }
   };
 }
 })();
@@ -687,6 +702,10 @@ if(KIND==="pip"){
       case 'resolve': engine.resolveAwaiting(c.choice); break;
       case 'config': engine.setConfig(c.patch || {}); break;
       case 'updateProfile': engine.updateProfile(c.id || engine.getState().activeProfileId, c.patch || {}); break;
+      case 'manual:add': engine.addManualEntry({ minutes: c.minutes, note: c.note || null }); break;
+      case 'session:update': engine.updateSession(c.id, c.patch || {}); break;
+      case 'session:delete': engine.deleteSession(c.id); break;
+      case 'setShortcuts': engine.setShortcuts(c.patch || {}); break;
     }
   }
   function pushState(s) { if (onStateCb && s) onStateCb(s); }
