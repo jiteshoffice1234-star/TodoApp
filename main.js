@@ -504,6 +504,27 @@ ipcMain.handle('pomodoro:get-settings', () => {
   return settings;
 });
 
+// CSV export of the timer history (floating panel Export button). Pure CSV
+// building lives in src/timer-legacy-adapter.js so the unit tests can verify
+// escaping without Electron.
+ipcMain.handle('pomodoro:export-csv', async () => {
+  try {
+    const sessions = timerEngine.getSessions();
+    const csv = timerLegacyAdapter.buildSessionsCsv(sessions);
+    const win = pomodoroWindow && !pomodoroWindow.isDestroyed() ? pomodoroWindow : null;
+    const res = await dialog.showSaveDialog(win, {
+      title: 'Export timer sessions to CSV',
+      defaultPath: 'todoapp-timer-sessions.csv',
+      filters: [{ name: 'CSV', extensions: ['csv'] }],
+    });
+    if (res.canceled || !res.filePath) return { ok: false, reason: 'canceled' };
+    fs.writeFileSync(res.filePath, csv, 'utf8');
+    return { ok: true, path: res.filePath, count: sessions.length };
+  } catch (e) {
+    return { ok: false, reason: String(e && e.message || e) };
+  }
+});
+
 ipcMain.handle('pomodoro:save-settings', (_, settings) => {
   saveSetting('pomodoroSettings', settings);
   return true;

@@ -103,5 +103,19 @@ ok(e3.getState().awaiting && e3.getState().awaiting.type === "interrupt", "reset
 adapter.translateCommand("toggle", e3);
 ok(e3.getState().mode === "focus" && e3.getState().running && e3.getState().awaiting === null, "legacy toggle continues the interrupted focus");
 
+// 11. CSV export helper: columns, rounding and escaping
+const { buildSessionsCsv, csvCell } = adapter;
+const sample = [
+  { id: "s1", startedAt: 1700000000000, endedAt: 1700001800000, mode: "focus", kind: null, status: "complete", elapsedMs: 25 * 60000, targetMs: 25 * 60000, todoId: "t7", note: "plain" },
+  { id: "s2", startedAt: 1700000900000, endedAt: 1700001200000, mode: "manual", kind: null, status: "manual", elapsedMs: 45 * 60000, targetMs: 0, todoId: null, note: 'has "quotes", commas' }
+];
+const csv = buildSessionsCsv(sample);
+ok(csv.split("\r\n")[0] === "id,started_at,ended_at,mode,kind,status,elapsed_minutes,target_minutes,todo_id,note", "csv header");
+ok(csv.includes("s1,2023-11-14T22:13:20.000Z,2023-11-14T22:43:20.000Z,focus,,complete,25,25,t7,plain"), "csv row fields");
+ok(csv.includes('"has ""quotes"", commas"'), "csv escaping of quotes and commas");
+ok(csv.endsWith("\r\n"), "csv newline terminated");
+ok(csvCell(null) === "" && csvCell(5) === "5", "csvCell edge cases");
+ok(buildSessionsCsv([]).startsWith("id,"), "empty export keeps header");
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

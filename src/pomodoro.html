@@ -467,6 +467,9 @@ body.is-break .target-fill { background: var(--break); }
         <input id="manualNote" placeholder="What was it for? (optional)" maxlength="80">
         <button class="exp-btn" id="manualAdd">Add</button>
       </div>
+      <div class="manual-row">
+        <button class="exp-btn" id="exportCsvBtn" title="Save all sessions as a CSV file">&#128229; Export CSV</button>
+      </div>
     </div>
   </div>
 
@@ -951,6 +954,22 @@ body.is-break .target-fill { background: var(--break); }
     eop('startBreak', [kind]).then(refreshAll);
   });
   document.getElementById('newStopwatch').addEventListener('click', function (e) { e.stopPropagation(); eop('startStopwatch', [{}]).then(refreshAll); });
+  const exportCsvBtn = document.getElementById('exportCsvBtn');
+  if (exportCsvBtn) exportCsvBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (!api.exportCsv) return;
+    exportCsvBtn.disabled = true;
+    api.exportCsv().then(function (res) {
+      exportCsvBtn.disabled = false;
+      if (res && res.ok) {
+        exportCsvBtn.textContent = '\u2713 Saved ' + res.count;
+        setTimeout(function () { exportCsvBtn.textContent = '\uD83D\uDCE5 Export CSV'; }, 2500);
+      } else if (res && res.reason && res.reason !== 'canceled') {
+        exportCsvBtn.textContent = 'Export failed';
+        setTimeout(function () { exportCsvBtn.textContent = '\uD83D\uDCE5 Export CSV'; }, 3000);
+      }
+    }).catch(function () { exportCsvBtn.disabled = false; });
+  });
   document.getElementById('manualAdd').addEventListener('click', function (e) {
     e.stopPropagation();
     const m = parseInt(document.getElementById('manualMin').value, 10);

@@ -36,6 +36,9 @@ contextBridge.exposeInMainWorld('pomodoroApi', {
   stats: () => {
     return ipcRenderer.invoke('pomodoro:stats');
   },
+  exportCsv: () => {
+    return ipcRenderer.invoke('pomodoro:export-csv');
+  },
   setMode: (mode) => {
     // compact keeps the pill always-on-top; expanded releases it.
     return ipcRenderer.invoke('pomodoro:set-mode', mode);
