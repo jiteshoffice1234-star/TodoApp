@@ -569,6 +569,13 @@ const TIMER_OPS = {
   setActiveProfile: 1, confirmProfileSwitch: 1, updateProfile: 1,
   savePreset: 1, deletePreset: 1, tick: 1
 };
+// Tasks integration: the floating panel lists the SAME todos the main
+// window manages (no duplicate task store) and can start a focus on one;
+// the engine records that todoId on the session for history and stats.
+ipcMain.handle('pomodoro:todos', () => {
+  const d = loadData();
+  return (d.todos || []).map(t => ({ id: t.id, title: t.title, completed: !!t.completed }));
+});
 ipcMain.handle('pomodoro:full-state', () => timerEngine.getState());
 ipcMain.handle('pomodoro:sessions', (_, limit) => timerEngine.getSessions(limit));
 ipcMain.handle('pomodoro:stats', () => timerEngine.getStats());

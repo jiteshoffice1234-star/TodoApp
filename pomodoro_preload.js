@@ -36,6 +36,9 @@ contextBridge.exposeInMainWorld('pomodoroApi', {
   stats: () => {
     return ipcRenderer.invoke('pomodoro:stats');
   },
+  todos: () => {
+    return ipcRenderer.invoke('pomodoro:todos');
+  },
   exportCsv: () => {
     return ipcRenderer.invoke('pomodoro:export-csv');
   },

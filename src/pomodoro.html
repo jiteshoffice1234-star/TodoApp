@@ -362,6 +362,15 @@ body.is-break .target-fill { background: var(--break); }
 .prompt-bar .pq { flex-basis: 100%; font-weight: 600; margin-bottom: 2px; }
 .empty-note { color: var(--muted); font-size: 11px; text-align: center; padding: 14px 0; }
 
+
+.task-note { font-size: 11px; color: var(--focus); padding: 2px 2px 8px; }
+.ses-row.clickable { cursor: pointer; }
+.ses-row.clickable:hover { background: var(--border); }
+.ses-row.current { outline: 1px solid var(--focus); }
+.ses-row.done { opacity: 0.55; }
+.exp-task { font-size: 11px; color: var(--muted); margin-top: 3px; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kbd-hint { font-size: 10px; color: var(--muted); text-align: center; padding: 6px 0 2px; }
+
 </style>
 </head>
 <body class="theme-light">
@@ -436,6 +445,7 @@ body.is-break .target-fill { background: var(--break); }
       <div>
         <div class="exp-time" id="expTime">50:00</div>
         <div class="exp-label" id="expLabel">Idle</div>
+        <div class="exp-task" id="expTask"></div>
       </div>
       <div class="spacer"></div>
       <button class="exp-btn" id="expPlay" title="Start / pause">&#9654;</button>
@@ -446,9 +456,11 @@ body.is-break .target-fill { background: var(--break); }
       <button class="exp-tab active" data-tab="history">History</button>
       <button class="exp-tab" data-tab="stats">Stats</button>
       <button class="exp-tab" data-tab="settings">Settings</button>
+    <button class="exp-tab" data-tab="tasks">Tasks</button>
     </div>
     <div class="exp-panel active" id="panel-history"></div>
     <div class="exp-panel" id="panel-stats"></div>
+    <div class="exp-panel" id="panel-tasks"></div>
     <div class="exp-panel" id="panel-settings">
       <div class="new-row">
         <button class="exp-btn primary" id="newFocus">&#9654; Focus</button>
@@ -511,6 +523,7 @@ body.is-break .target-fill { background: var(--break); }
     sessions: () => Promise.resolve([]),
     stats: () => Promise.resolve(null),
     setMode: () => Promise.resolve(),
+    todos: () => Promise.resolve([]),
   };
 
   let selectedMinutes = 25;
@@ -989,6 +1002,115 @@ body.is-break .target-fill { background: var(--break); }
       savedExpandedSize = settings.expandedSize;
     }
   }).catch(function () {});
+
+
+  // ---- Phase 2: tasks integration + keyboard shortcuts on the floating window ----
+  expPanels.tasks = document.getElementById('panel-tasks');
+  const expTask = document.getElementById('expTask');
+  let todoList = [];
+  let taskNote = '';
+  let shortcuts = { startPause: 'Space', reset: 'r', skip: 's', finish: 'f', plus: '+', minus: '-', newEntry: 'n', escape: 'Escape' };
+
+  function loadTodos() {
+    return api.todos ? api.todos().then(function (x) { todoList = x || []; return x; }).catch(function () { return []; })
+      : Promise.resolve([]);
+  }
+  function renderTasks() {
+    const panel = expPanels.tasks;
+    panel.innerHTML = '';
+    if (taskNote) {
+      const n = document.createElement('div');
+      n.className = 'task-note';
+      n.textContent = taskNote;
+      panel.appendChild(n);
+    }
+    if (!todoList.length) {
+      const d = document.createElement('div');
+      d.className = 'empty-note';
+      d.textContent = 'No todos yet. Add them in the main window.';
+      panel.appendChild(d);
+      return;
+    }
+    const sorted = todoList.slice().sort(function (a, b) {
+      return a.completed === b.completed ? 0 : (a.completed ? 1 : -1);
+    });
+    sorted.forEach(function (t) {
+      const current = fullState && fullState.mode && fullState.todoId === t.id;
+      const row = document.createElement('div');
+      row.className = 'ses-row clickable' + (t.completed ? ' done' : '') + (current ? ' current' : '');
+      row.innerHTML =
+        '<span class="ses-emoji">' + (t.completed ? '\u2705' : '\u25AB') + '</span>' +
+        '<div class="ses-main"><div class="ses-title">' + esc(t.title || ('Todo #' + t.id)) + '</div></div>' +
+        (t.completed ? '<span class="ses-status complete">done</span>' : '<span class="ses-status">focus</span>');
+      row.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (t.completed) return;
+        // No mid-focus switching: finish or skip the running phase first.
+        if (fullState && fullState.mode) {
+          taskNote = 'Finish or skip the current phase first.';
+          renderTasks();
+          setTimeout(function () {
+            taskNote = '';
+            if (expanded && expPanels.tasks.classList.contains('active')) renderTasks();
+          }, 4000);
+          return;
+        }
+        taskNote = '';
+        eop('startFocus', [{ todoId: t.id }]).then(function () { refreshAll(); });
+      });
+      panel.appendChild(row);
+    });
+    const hint = document.createElement('div');
+    hint.className = 'kbd-hint';
+    hint.textContent = 'Click a todo to start a focus on it';
+    panel.appendChild(hint);
+  }
+
+  // Extend the existing refresh to also pull the todo list; the engine's
+  // current task label in the header reads from it.
+  const _refreshAllBase = refreshAll;
+  refreshAll = function () {
+    loadTodos().then(function () {
+      if (expanded && expPanels.tasks.classList.contains('active')) renderTasks();
+      if (fullState) renderFull();
+    });
+    _refreshAllBase();
+  };
+
+  function keyLabel(e) { return e.key === ' ' ? 'space' : String(e.key).toLowerCase(); }
+  function keyMatches(action, e) {
+    const want = String(shortcuts[action] || '').toLowerCase();
+    return !!want && keyLabel(e) === want;
+  }
+  document.addEventListener('keydown', function (e) {
+    const tag = e.target && e.target.tagName;
+    if (tag && /^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return; // disabled while typing
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (keyMatches('startPause', e)) {
+      e.preventDefault();
+      if (fullState && fullState.awaiting) return; // the prompt owns the choice
+      if (fullState && fullState.mode) { eop('startPauseToggle'); }
+      else if (!setupView.classList.contains('hidden')) { startBtn.click(); }
+      else { eop('startFocus', [{}]).then(refreshAll); }
+    } else if (keyMatches('reset', e)) {
+      api.sendCommand('reset');
+    } else if (keyMatches('skip', e)) {
+      api.sendCommand('skip');
+    } else if (keyMatches('finish', e)) {
+      if (fullState && fullState.mode) { eop('finish').then(refreshAll); }
+    } else if (keyMatches('plus', e)) {
+      eop('adjustRemaining', [5]);
+    } else if (keyMatches('minus', e)) {
+      eop('adjustRemaining', [-5]);
+    } else if (keyMatches('newEntry', e)) {
+      expTabs.forEach(function (x) { x.classList.toggle('active', x.dataset.tab === 'settings'); });
+      Object.keys(expPanels).forEach(function (k) { expPanels[k].classList.toggle('active', k === 'settings'); });
+      const mm = document.getElementById('manualMin');
+      if (mm) mm.focus();
+    } else if (keyMatches('escape', e)) {
+      if (expanded) closeExpanded();
+    }
+  });
 
 })();
 </script>
