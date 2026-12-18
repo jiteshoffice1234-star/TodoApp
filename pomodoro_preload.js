@@ -22,4 +22,22 @@ contextBridge.exposeInMainWorld('pomodoroApi', {
   resizeWindow: (width, height) => {
     return ipcRenderer.invoke('pomodoro:resize', width, height);
   },
+  // Phase 2 additions: direct access to the engine that now lives in the
+  // main process (source of truth for every surface).
+  fullState: () => {
+    return ipcRenderer.invoke('pomodoro:full-state');
+  },
+  op: (name, args) => {
+    return ipcRenderer.invoke('pomodoro:op', name, args);
+  },
+  sessions: (limit) => {
+    return ipcRenderer.invoke('pomodoro:sessions', limit);
+  },
+  stats: () => {
+    return ipcRenderer.invoke('pomodoro:stats');
+  },
+  setMode: (mode) => {
+    // compact keeps the pill always-on-top; expanded releases it.
+    return ipcRenderer.invoke('pomodoro:set-mode', mode);
+  },
 });

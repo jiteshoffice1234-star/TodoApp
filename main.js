@@ -16,8 +16,16 @@ function loadData() {
   return { todos: [], tags: [], nextTodoId: 1, nextTagId: 1, deletedTodos: [], settings: {} };
 }
 
+let _lastBackupDay = '';
 function saveData(data) {
   try {
+    // One rolling daily backup of the whole data file (todos, settings and
+    // the timer's sessions) before the first write of the day.
+    const today = new Date().toISOString().slice(0, 10);
+    if (_lastBackupDay !== today) {
+      _lastBackupDay = today;
+      try { if (fs.existsSync(DATA_FILE)) fs.copyFileSync(DATA_FILE, path.join(DATA_DIR, 'todos.backup.json')); } catch (e2) {}
+    }
     fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
   } catch (e) {
     console.error('Error saving data:', e);
@@ -39,107 +47,87 @@ let mainWindow;
 let pipWindow = null;
 let cachedPipHtml = '';
 let pomodoroWindow = null;
-let pomoEndsAt = 0; // wall-clock ms timestamp when the running phase ends (0 = paused or stopped)
 let forceQuit = false;
 let tray = null;
 
-// Pomodoro state (managed in main process so it survives window focus changes)
-let pomoState = {
-  remainingSeconds: 25 * 60,
-  totalSeconds: 25 * 60,
-  focusSeconds: 25 * 60, // last focus session length (used when a break ends)
-  isRunning: false,
-  isBreak: false,
-  isStopped: true,
-  sessionCount: 0,
-  skipBreaks: false,
-  currentTodoId: null,
-  todoTitle: null,
-};
-let pomoInterval = null;
+// ---- Smart Productivity Timer (Phase 2): the unified engine runs here in
+// the main process as the single source of truth, so the floating pill, the
+// main window and future surfaces all render one wall-clock state machine.
+// All progress derives from timestamps; the tick below only pushes state and
+// lets the engine complete phases whose target elapsed while we ticked.
+const { createTimerEngine } = require('./docs/app/timer-engine.js');
+const timerAdapter = require('./src/timer-legacy-adapter.js');
 
-function startPomoTimer() {
-  if (pomoInterval) clearInterval(pomoInterval);
-  pomoState.isRunning = true;
-  // Anchor the countdown to the wall clock instead of counting ticks, so the
-  // timer stays accurate when the PC sleeps or the app is throttled, and the
-  // floating pill can never drift out of step with the app.
-  if (!pomoEndsAt) pomoEndsAt = Date.now() + pomoState.remainingSeconds * 1000;
-  pomoInterval = setInterval(() => {
-    const remain = Math.max(0, Math.ceil((pomoEndsAt - Date.now()) / 1000));
-    if (remain !== pomoState.remainingSeconds) {
-      pomoState.remainingSeconds = remain;
-      sendPomodoroState();
-    }
-    if (remain <= 0) {
-      if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
-      pomoComplete();
-    }
-  }, 250);
-}
-
-// Freeze the countdown where it is (used by pause/reset/stop).
-function pausePomoTimer() {
-  if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
-  if (pomoEndsAt) pomoState.remainingSeconds = Math.max(0, Math.ceil((pomoEndsAt - Date.now()) / 1000));
-  pomoEndsAt = 0;
-  pomoState.isRunning = false;
-}
-
-function pomoComplete() {
-  if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
-  pomoEndsAt = 0;
-  pomoState.isRunning = false;
-
-  if (!pomoState.isBreak) {
-    // Focus session completed → advance cycle
-    pomoState.sessionCount++;
-    if (pomoState.skipBreaks) {
-      // Skip breaks: go straight into the next focus session
-      pomoState.isBreak = false;
-      pomoState.remainingSeconds = pomoState.focusSeconds;
-      pomoState.totalSeconds = pomoState.focusSeconds;
-    } else {
-      // Switch to a break (short after each session, long every 4th)
-      pomoState.isBreak = true;
-      const breakMins = (pomoState.sessionCount % 4 === 0) ? 15 : 5;
-      pomoState.remainingSeconds = breakMins * 60;
-      pomoState.totalSeconds = breakMins * 60;
-    }
-  } else {
-    // Break completed → back to focus with the original session length
-    pomoState.isBreak = false;
-    pomoState.remainingSeconds = pomoState.focusSeconds;
-    pomoState.totalSeconds = pomoState.focusSeconds;
+// The engine's whole dataset (config, profiles, presets, sessions, active
+// phase) lives in the existing JSON data file under the 'timer' key, so
+// sessions survive restarts and ride along in every backup of that file.
+const timerStorage = {
+  get() {
+    const d = loadData();
+    return d && d.timer ? d.timer : null;
+  },
+  set(_key, value) {
+    const d = loadData();
+    d.timer = value;
+    saveData(d);
   }
+};
+const timerEngine = createTimerEngine({
+  storage: timerStorage,
+  now: () => Date.now(),
+  onChange: () => { try { sendPomodoroState(); } catch (e) {} }
+});
+timerEngine.load();
 
-  // Auto-continue into the next phase so the pill keeps counting down.
-  pomoState.isStopped = false;
-  startPomoTimer();
+// Legacy floating-pill flags kept for the current renderer until the Phase 2
+// UI upgrade lands. skipBreaks is the old "no breaks" checkbox behaviour.
+let pomoSkipBreaks = false;
+let pomoTodoId = null;
+let pomoTodoTitle = null;
+let pomoLastNotifiedMode = undefined;
 
-  sendPomodoroState();
-  sendPomodoroNotification();
+function legacyPomoState() {
+  return timerAdapter.legacyState(timerEngine.getState(), {
+    skipBreaks: pomoSkipBreaks,
+    todoId: pomoTodoId,
+    todoTitle: pomoTodoTitle
+  });
 }
 
-function sendPomodoroNotification() {
-  const title = 'Pomodoro';
-  const body = pomoState.isBreak ? 'Break time! 🍅' : 'Focus time! 🎯';
-  try { new Notification({ title, body }).show(); } catch(e) {}
+// 1s heartbeat: finish phases whose target elapsed (wall-clock, so sleep and
+// throttle stay accurate), honour the legacy skip-breaks flag, notify on real
+// mode transitions, and push state to the windows.
+let pomoTickInterval = setInterval(() => {
+  try {
+    if (pomoSkipBreaks) timerAdapter.skipBreaksStep(timerEngine);
+    timerEngine.tick();
+    const mode = timerEngine.getState().mode;
+    if (pomoLastNotifiedMode !== undefined && (mode === 'break' || mode === 'focus') && mode !== pomoLastNotifiedMode) {
+      sendPomodoroNotification(mode);
+    }
+    pomoLastNotifiedMode = mode;
+    sendPomodoroState();
+  } catch (e) {}
+}, 1000);
+
+function sendPomodoroNotification(mode) {
+  const body = mode === 'break' ? 'Break time! 🍅' : 'Focus time! 🎯';
+  try { new Notification({ title: 'Pomodoro', body }).show(); } catch(e) {}
 }
 
 let _lastPomoPayload = null;
 function sendPomodoroState() {
   // Push state only when something actually changed, so a running timer
-  // costs one small IPC per second and a paused one costs nothing.
-  const payload = JSON.stringify(pomoState);
+  // costs one small IPC per second and an idle one costs nothing.
+  const payload = JSON.stringify(legacyPomoState());
   if (payload === _lastPomoPayload) return;
   _lastPomoPayload = payload;
   if (pomodoroWindow && !pomodoroWindow.isDestroyed()) {
-    try { pomodoroWindow.webContents.send('pomodoro:set-state', pomoState); } catch(e) {}
+    try { pomodoroWindow.webContents.send('pomodoro:set-state', legacyPomoState()); } catch(e) {}
   }
   // Also sync to main window
   if (mainWindow && !mainWindow.isDestroyed()) {
-    try { mainWindow.webContents.send('pomodoro:sync', pomoState); } catch(e) {}
+    try { mainWindow.webContents.send('pomodoro:sync', legacyPomoState()); } catch(e) {}
   }
 }
 
@@ -330,7 +318,7 @@ function createWindow() {
       mainWindow.webContents.send('pip:sync');
     }
     if (pomodoroWindow && !pomodoroWindow.isDestroyed()) {
-      mainWindow.webContents.send('pomodoro:sync', pomoState);
+      mainWindow.webContents.send('pomodoro:sync', legacyPomoState());
     }
   });
 }
@@ -454,7 +442,7 @@ function openPomodoroWindow() {
   pomodoroWindow.webContents.once('did-finish-load', () => {
     if (pomodoroWindow && !pomodoroWindow.isDestroyed()) {
       try {
-        pomodoroWindow.webContents.send('pomodoro:set-state', pomoState);
+        pomodoroWindow.webContents.send('pomodoro:set-state', legacyPomoState());
         pomodoroWindow.webContents.send('pomodoro:set-theme', currentTheme);
       } catch(e) {}
     }
@@ -488,64 +476,30 @@ ipcMain.handle('pomodoro:close', () => {
 });
 
 ipcMain.handle('pomodoro:command', (_, command) => {
-  // Handle 'start:X' or 'start:X:Y' commands for custom durations with skip breaks flag
-  if (command.startsWith('start:')) {
+  if (typeof command === 'string' && command.startsWith('start:')) {
+    // 'start:X' or 'start:X:1' (skip-breaks flag) from the legacy pill.
     const parts = command.split(':');
-    const mins = parseInt(parts[1]) || 25;
-    const skipBreaks = parts[2] === '1';
-    if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
-    pomoEndsAt = 0;
-    pomoState.isBreak = false;
-    pomoState.isStopped = false;
-    pomoState.focusSeconds = mins * 60;
-    pomoState.remainingSeconds = mins * 60;
-    pomoState.totalSeconds = mins * 60;
-    pomoState.skipBreaks = skipBreaks;
+    const mins = parseInt(parts[1]) || 50;
+    pomoSkipBreaks = parts[2] === '1';
+    timerEngine.startFocus({ minutes: mins, todoId: pomoTodoId != null ? pomoTodoId : undefined });
     saveSetting('pomodoroSavedDuration', mins);
-    startPomoTimer();
     sendPomodoroState();
     return true;
   }
-
-  switch (command) {
-    case 'toggle':
-      if (pomoState.isRunning) {
-        pausePomoTimer();
-      } else {
-        pomoState.isStopped = false;
-        startPomoTimer();
-      }
-      break;
-    case 'reset':
-      pausePomoTimer();
-      pomoState.isBreak = false;
-      pomoState.remainingSeconds = pomoState.totalSeconds;
-      break;
-    case 'stop':
-      pausePomoTimer();
-      pomoState.isStopped = true;
-      pomoState.isBreak = false;
-      pomoState.remainingSeconds = 25 * 60;
-      pomoState.totalSeconds = 25 * 60;
-      saveSetting('pomodoroSavedDuration', null);
-      break;
-    case 'skip':
-      pausePomoTimer();
-      pomoComplete();
-      break;
-  }
+  timerAdapter.translateCommand(command, timerEngine);
+  if (command === 'stop') saveSetting('pomodoroSavedDuration', null);
   sendPomodoroState();
   return true;
 });
 
 ipcMain.handle('pomodoro:state', () => {
-  return { active: getSetting('pomodoroActive'), ...pomoState };
+  return Object.assign({ active: getSetting('pomodoroActive') }, legacyPomoState());
 });
 
 ipcMain.handle('pomodoro:get-settings', () => {
   const settings = getSetting('pomodoroSettings') || {};
   settings.savedDuration = getSetting('pomodoroSavedDuration');
-  settings.isStopped = pomoState.isStopped;
+  settings.isStopped = !timerEngine.getState().mode;
   return settings;
 });
 
@@ -568,13 +522,41 @@ ipcMain.handle('pomodoro:resize', (_, width, height) => {
 });
 
 ipcMain.handle('pomodoro:set-todo', (_, todoId, title) => {
-  pomoState.currentTodoId = todoId;
-  pomoState.todoTitle = title;
+  pomoTodoId = todoId;
+  pomoTodoTitle = title;
   sendPomodoroState();
   return true;
 });
 
-ipcMain.handle('pomodoro:sync-state', () => pomoState);
+ipcMain.handle('pomodoro:sync-state', () => legacyPomoState());
+
+// ---- Phase 2 additions: the upgraded renderer and other surfaces talk to
+// the engine directly through a whitelisted op bridge.
+const TIMER_OPS = {
+  startFocus: 1, startBreak: 1, startStopwatch: 1, pause: 1, resume: 1,
+  startPauseToggle: 1, finish: 1, skipBreak: 1, reset: 1, interrupt: 1,
+  resolveAwaiting: 1, adjustRemaining: 1, addManualEntry: 1, updateSession: 1,
+  deleteSession: 1, setConfig: 1, setShortcuts: 1, addProfile: 1,
+  setActiveProfile: 1, confirmProfileSwitch: 1, updateProfile: 1,
+  savePreset: 1, deletePreset: 1, tick: 1
+};
+ipcMain.handle('pomodoro:full-state', () => timerEngine.getState());
+ipcMain.handle('pomodoro:sessions', (_, limit) => timerEngine.getSessions(limit));
+ipcMain.handle('pomodoro:stats', () => timerEngine.getStats());
+ipcMain.handle('pomodoro:op', (_, op, args) => {
+  if (!TIMER_OPS[op]) throw new Error('Unknown timer op: ' + op);
+  const res = timerEngine[op].apply(timerEngine, Array.isArray(args) ? args : []);
+  sendPomodoroState();
+  return res === undefined ? true : res;
+});
+// Always-on-top only while the floating window is in compact mode.
+ipcMain.handle('pomodoro:set-mode', (_, mode) => {
+  const compact = mode !== 'expanded';
+  if (pomodoroWindow && !pomodoroWindow.isDestroyed()) {
+    try { pomodoroWindow.setAlwaysOnTop(compact, 'screen-saver'); } catch (e) {}
+  }
+  return true;
+});
 
 
 

@@ -35,6 +35,7 @@
       "preload.js",
       "pip_preload.js",
       "pomodoro_preload.js",
+      "docs/app/timer-engine.js",
       "src/**/*",
       "resources/**/*",
       "node_modules/**/*"
