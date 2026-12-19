@@ -136,5 +136,19 @@ ok(e5.setActiveProfile(p3.id) === "confirm" && e5.confirmProfileSwitch(false) ==
 ok(e5.getState().activeProfileId !== p3.id, "declined switch not applied");
 ok(e5.getState().running === true, "declined switch leaves the timer running");
 
+
+// 41. settings edits go through updateProfile on the ACTIVE profile
+// (the engine reads phase lengths from profiles; the config map only seeds new profiles)
+const e6 = newEngine(); e6.load();
+e6.setConfig({ focusMinutes: 70 });
+e6.startFocus({});
+ok(e6.getState().targetMs === 50 * 60000, "setConfig alone does not change the phase length");
+e6.reset();
+if (e6.getState().awaiting) e6.resolveAwaiting("reset");
+e6.updateProfile(e6.getState().activeProfileId, { focusMinutes: 70 });
+ok(e6.getState().profiles[0].focusMinutes === 70, "updateProfile wrote the profile");
+e6.startFocus({});
+ok(e6.getState().targetMs === 70 * 60000, "updateProfile on the active profile changes the phase length (settings path)");
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

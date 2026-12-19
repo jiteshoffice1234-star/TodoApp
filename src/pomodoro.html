@@ -918,18 +918,28 @@ body.is-break .target-fill { background: var(--break); }
       '<div class="stat-sub">Where the time went</div>' + todoDist(statsData.byTodo || []);
   }
 
+  // The engine reads phase lengths from the ACTIVE PROFILE, not the config
+  // map (config only seeds new profiles), so the settings fields show and
+  // edit the active profile via updateProfile.
+  function activeProfile() {
+    if (!fullState || !fullState.profiles) return null;
+    return fullState.profiles.filter(function (p) { return p.id === fullState.activeProfileId; })[0]
+      || fullState.profiles[0] || null;
+  }
   function fillSettings() {
-    if (!fullState || !fullState.config) return;
-    const c = fullState.config;
-    cfgFocus.value = c.focusMinutes;
-    cfgShort.value = c.shortBreakMinutes;
-    cfgLong.value = c.longBreakMinutes;
-    cfgEvery.value = c.longBreakEvery;
-    cfgTarget.value = Math.round((c.dailyTargetMinutes || 0) / 60);
+    const p = activeProfile();
+    if (!p) return;
+    cfgFocus.value = p.focusMinutes;
+    cfgShort.value = p.shortBreakMinutes;
+    cfgLong.value = p.longBreakMinutes;
+    cfgEvery.value = p.longBreakEvery;
+    cfgTarget.value = Math.round((p.dailyTargetMinutes || 0) / 60);
   }
   function saveConfig() {
+    const prof = activeProfile();
+    if (!prof) return;
     const h = parseInt(cfgTarget.value, 10) || 0;
-    eop('setConfig', [{
+    eop('updateProfile', [prof.id, {
       focusMinutes: parseInt(cfgFocus.value, 10),
       shortBreakMinutes: parseInt(cfgShort.value, 10),
       longBreakMinutes: parseInt(cfgLong.value, 10),
