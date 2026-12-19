@@ -340,6 +340,24 @@ body.is-break .exp-btn.primary { background: var(--break); }
 .stat-cap { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
 .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .target-card { background: var(--chip); border-radius: 14px; padding: 12px; margin-bottom: 8px; }
+.stat-sub { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin: 10px 0 4px; }
+.hour-strip { display: flex; gap: 2px; align-items: flex-end; height: 54px; }
+.hour-bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+.hour-fill { background: var(--chip-active, #e50914); border-radius: 2px 2px 0 0; min-height: 1px; }
+.hour-bar:not(.filled) .hour-fill { background: var(--chip); }
+.hour-lbl { font-size: 8px; color: var(--muted); text-align: center; }
+.todo-dist { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.td-name { flex: 1; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-bar { width: 80px; height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; flex-shrink: 0; }
+.td-fill { height: 100%; background: var(--chip-active, #e50914); border-radius: 3px; }
+.td-min { font-size: 10px; color: var(--muted); flex-shrink: 0; }
+.prof-head { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin: 10px 0 4px; }
+.prof-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: 10px; cursor: pointer; }
+.prof-row:hover { background: var(--chip); }
+.prof-row.active { background: var(--chip-active); color: var(--chip-active-text, #fff); }
+.prof-name { font-size: 12px; font-weight: 600; }
+.prof-len { font-size: 10px; color: var(--muted); }
+.prof-row.active .prof-len { color: var(--chip-active-text, #fff); opacity: .8; }
 .target-bar { height: 8px; background: var(--track); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
 .target-fill { height: 100%; background: var(--focus); border-radius: 999px; transition: width 0.4s ease; }
 body.is-break .target-fill { background: var(--break); }
@@ -481,6 +499,13 @@ body.is-break .target-fill { background: var(--break); }
       </div>
       <div class="manual-row">
         <button class="exp-btn" id="exportCsvBtn" title="Save all sessions as a CSV file">&#128229; Export CSV</button>
+      </div>
+      <div class="prof-head">Profiles</div>
+      <div id="profList"></div>
+      <div class="manual-row">
+        <input id="profName" placeholder="New profile name" maxlength="40">
+        <input id="profFocus" type="number" min="1" max="480" placeholder="50" title="Focus minutes">
+        <button class="exp-btn" id="profAdd">Add</button>
       </div>
     </div>
   </div>
@@ -888,7 +913,9 @@ body.is-break .target-fill { background: var(--break); }
       statCard(fmtHM(Math.round((statsData.longestSessionMs || 0) / 60000)), 'Longest') +
       statCard((c.complete || 0) + ' \u2713 \u00B7 ' + (c.interrupted || 0) + ' \u23F8', 'Completed / paused') +
       statCard((c.skipped || 0) + ' \u293C \u00B7 ' + (c.manual || 0) + ' \u270D', 'Skipped / manual') +
-      '</div>';
+      '</div>' +
+      '<div class="stat-sub">Focus by hour today</div>' + hourStrip(statsData.byHour || []) +
+      '<div class="stat-sub">Where the time went</div>' + todoDist(statsData.byTodo || []);
   }
 
   function fillSettings() {
@@ -911,11 +938,66 @@ body.is-break .target-fill { background: var(--break); }
     }]).then(refreshAll);
   }
 
+  function renderProfiles() {
+    if (!fullState || !fullState.profiles) return;
+    const list = document.getElementById('profList');
+    if (!list) return;
+    list.innerHTML = '';
+    fullState.profiles.forEach(function (p) {
+      const row = document.createElement('div');
+      row.className = 'prof-row' + (p.id === fullState.activeProfileId ? ' active' : '');
+      row.innerHTML = '<span class="prof-name">' + esc(p.name) + '</span>' +
+        '<span class="prof-len">' + p.focusMinutes + ' / ' + p.shortBreakMinutes + ' min</span>';
+      row.addEventListener('click', function () { switchProfile(p); });
+      list.appendChild(row);
+    });
+  }
+  function switchProfile(p) {
+    if (!p || !fullState || p.id === fullState.activeProfileId) return;
+    eop('setActiveProfile', [p.id]).then(function (res) {
+      if (res === 'confirm') {
+        // Switching while a timer runs records its real time and ends it;
+        // the engine asks, the floating panel confirms here.
+        if (window.confirm('Switching profiles ends the running timer (its time is saved). Switch to ' + p.name + '?')) {
+          eop('confirmProfileSwitch', [true]).then(refreshAll);
+        } else {
+          eop('confirmProfileSwitch', [false]).then(refreshAll);
+        }
+      } else { refreshAll(); }
+    });
+  }
+  function hourStrip(byHour) {
+    const max = Math.max.apply(null, byHour.map(function (h) { return h.minutes; }).concat([1]));
+    let cells = '';
+    for (let h = 0; h < 24; h++) {
+      const rec = byHour.find(function (x) { return x.hour === h; });
+      const mins = rec ? rec.minutes : 0;
+      const pct = Math.round(mins / max * 100);
+      cells += '<div class="hour-bar' + (mins ? ' filled' : '') + '" title="' + h + ':00 \u00B7 ' + mins + ' min">' +
+        '<div class="hour-fill" style="height:' + pct + '%"></div>' +
+        '<span class="hour-lbl">' + (h % 6 === 0 ? h : '') + '</span></div>';
+    }
+    return '<div class="hour-strip">' + cells + '</div>';
+  }
+  function todoDist(byTodo) {
+    if (!byTodo.length) return '<div class="empty-note">No task-linked focus yet. Start a focus from the Tasks tab.</div>';
+    const total = byTodo.reduce(function (a, t) { return a + t.minutes; }, 0) || 1;
+    return byTodo.slice(0, 5).map(function (t) {
+      const todo = todoList.find(function (x) { return x.id === t.todoId; });
+      const name = todo ? todo.title : 'Task ' + t.todoId;
+      const pct = Math.round(t.minutes / total * 100);
+      return '<div class="todo-dist"><div class="td-name">' + esc(name) + '</div>' +
+        '<div class="td-bar"><div class="td-fill" style="width:' + pct + '%"></div></div>' +
+        '<span class="td-min">' + fmtHM(t.minutes) + '</span></div>';
+    }).join('');
+  }
+
   function refreshAll() {
     const p = pollOnce();
     if (api.stats) api.stats().then(function (x) { statsData = x; if (expanded) renderStats(); });
     if (api.sessions) api.sessions(40).then(function (x) { sessionsList = x || []; if (expanded) renderHistory(); });
-    p.then(function () { if (expanded) fillSettings(); });
+    loadTodos();
+    p.then(function () { if (expanded) { fillSettings(); renderProfiles(); } });
   }
 
   function openExpanded() {
@@ -967,6 +1049,18 @@ body.is-break .target-fill { background: var(--break); }
     eop('startBreak', [kind]).then(refreshAll);
   });
   document.getElementById('newStopwatch').addEventListener('click', function (e) { e.stopPropagation(); eop('startStopwatch', [{}]).then(refreshAll); });
+  const profAddBtn = document.getElementById('profAdd');
+  if (profAddBtn) profAddBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    const nameEl = document.getElementById('profName');
+    const focusEl = document.getElementById('profFocus');
+    const f = parseInt(focusEl.value, 10);
+    if (!f || f < 1) return;
+    eop('addProfile', [{ name: nameEl.value.trim() || undefined, focusMinutes: f }]).then(function () {
+      nameEl.value = ''; focusEl.value = '';
+      return refreshAll();
+    });
+  });
   const exportCsvBtn = document.getElementById('exportCsvBtn');
   if (exportCsvBtn) exportCsvBtn.addEventListener('click', function (e) {
     e.stopPropagation();

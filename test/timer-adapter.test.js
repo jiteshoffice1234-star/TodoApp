@@ -117,5 +117,24 @@ ok(csv.endsWith("\r\n"), "csv newline terminated");
 ok(csvCell(null) === "" && csvCell(5) === "5", "csvCell edge cases");
 ok(buildSessionsCsv([]).startsWith("id,"), "empty export keeps header");
 
+// 12. profile switching through the engine ops the floating panel uses
+const e4 = newEngine(); e4.load();
+const p2 = e4.addProfile({ name: "Deep", focusMinutes: 90 });
+ok(p2 && p2.name === "Deep" && p2.focusMinutes === 90, "addProfile creates and returns the profile");
+e4.startFocus({ minutes: 20 });
+NOW += 60000; // real elapsed so the switch records the interrupted focus
+ok(e4.setActiveProfile(p2.id) === "confirm", "switch while running asks for confirmation");
+ok(e4.getState().activeProfileId !== p2.id, "not switched while awaiting confirmation");
+e4.confirmProfileSwitch(true);
+ok(e4.getState().activeProfileId === p2.id, "confirmed switch applied");
+ok(e4.getSessions(5).some(s => s.status === "interrupted"), "interrupted focus recorded on confirmed switch");
+const e5 = newEngine(); e5.load();
+const p3 = e5.addProfile({ name: "Sprint", focusMinutes: 15 });
+e5.startFocus({ minutes: 10 });
+NOW += 30000;
+ok(e5.setActiveProfile(p3.id) === "confirm" && e5.confirmProfileSwitch(false) === undefined, "declined switch keeps the original");
+ok(e5.getState().activeProfileId !== p3.id, "declined switch not applied");
+ok(e5.getState().running === true, "declined switch leaves the timer running");
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
