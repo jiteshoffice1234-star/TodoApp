@@ -554,6 +554,7 @@ if(KIND==="pip"){
   <div id="historyView" class="hidden">
     <div class="setup-close" id="historyClose" title="Back">←</div>
     <div class="setup-header"><span class="mode-icon">🕘</span> History</div>
+    <div class="manual-row" style="border:none;padding:8px 16px 0"><button class="start-btn ghost" id="exportCsvBtn">⬇ Export CSV</button></div>
     <div class="history-list" id="historyList"></div>
     <div class="manual-row">
       <input type="number" id="manualMins" min="1" max="720" placeholder="min" />
@@ -1147,6 +1148,19 @@ if(KIND==="pip"){
   var manualMins = document.getElementById('manualMins');
   var manualNote = document.getElementById('manualNote');
   var manualAdd = document.getElementById('manualAdd');
+  var exportCsvBtn = document.getElementById('exportCsvBtn');
+  exportCsvBtn.addEventListener('click', function () {
+    window.pomodoroApi.query('sessions').then(function (d) {
+      var csv = buildSessionsCsv((d && d.sessions) || []);
+      var blob = new Blob([csv], { type: 'text/csv' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'pomodoro-sessions-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 500);
+    });
+  });
   var lastHistoryData = null, historyTimer = null, editingId = null;
   var MODE_INFO = {
     focus: { icon: '🍅', name: 'Focus' },
@@ -1159,6 +1173,27 @@ if(KIND==="pip"){
     var m = Math.max(1, Math.round(ms / 60000));
     if (m >= 60) { var h = Math.floor(m / 60); return h + 'h ' + String(m % 60).padStart(2, '0') + 'm'; }
     return m + 'm';
+  }
+  function csvCell(v) {
+    if (v == null) return '';
+    var str = String(v);
+    return /["\n\r,]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
+  }
+  function buildSessionsCsv(sessions) {
+    var head = ['id', 'started_at', 'ended_at', 'mode', 'kind', 'status', 'elapsed_minutes', 'target_minutes', 'todo_id', 'note'];
+    var lines = [head.join(',')];
+    (sessions || []).forEach(function (sv) {
+      lines.push([
+        sv.id,
+        new Date(sv.startedAt).toISOString(),
+        sv.endedAt ? new Date(sv.endedAt).toISOString() : '',
+        sv.mode, sv.kind || '', sv.status,
+        Math.round(sv.elapsedMs / 60000),
+        sv.targetMs ? Math.round(sv.targetMs / 60000) : '',
+        sv.todoId || '', sv.note || ''
+      ].map(csvCell).join(','));
+    });
+    return lines.join('\r\n') + '\r\n';
   }
   function fmtWhen(ts) {
     var d = new Date(ts), now = new Date();
@@ -1174,7 +1209,7 @@ if(KIND==="pip"){
   function renderHistory(data) {
     if (!data) return;
     historyList.innerHTML = '';
-    var sessions = data.sessions || [];
+    var sessions = (data.sessions || []).slice().sort(function (a, b) { return (b.startedAt || 0) - (a.startedAt || 0); });
     var titles = data.todoTitles || {};
     if (!sessions.length) {
       historyList.innerHTML = '<div class="h-empty">No sessions yet. Start a focus or add a manual entry below.</div>';
