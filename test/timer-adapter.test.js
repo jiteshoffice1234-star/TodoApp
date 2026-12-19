@@ -150,5 +150,138 @@ ok(e6.getState().profiles[0].focusMinutes === 70, "updateProfile wrote the profi
 e6.startFocus({});
 ok(e6.getState().targetMs === 70 * 60000, "updateProfile on the active profile changes the phase length (settings path)");
 
+// 42-45. Phase 4 backup-restore checks: an old backup restores with session
+// rows unchanged, a legacy mid-phase active survives with its elapsed time,
+// unknown top-level keys survive migration, and a save/load roundtrip is exact.
+(function () {
+  const NOWB = 1710000000000;
+  // Old backup: pre-upgrade row shape (no profileId/note/targetMs), partial
+  // config, an active mid-focus phase, and unknown top-level keys.
+  const oldRows = [
+    { id: "s_old1", mode: "focus", kind: null, todoId: "t7", startedAt: NOWB - 50 * 60000, endedAt: NOWB - 20 * 60000, elapsedMs: 30 * 60000, status: "interrupted" },
+    { id: "s_old2", mode: "stopwatch", kind: null, todoId: null, startedAt: NOWB - 10 * 60000, endedAt: NOWB - 5 * 60000, elapsedMs: 5 * 60000, status: "complete" }
+  ];
+  const oldBackup = {
+    config: { focusMinutes: 25, customOldFlag: "keep-me" },
+    completedFocusCount: 7,
+    active: { mode: "focus", running: true, startedAt: NOWB - 8 * 60000, lastResumeAt: NOWB - 3 * 60000, accumulatedMs: 5 * 60000, todoId: "t9" },
+    sessions: oldRows.slice(),
+    legacyMisc: { v: 1 },
+    anotherLegacyKey: "hello"
+  };
+  // createTimerEngine exposes no storage key; capture it from the engine's
+  // own save, then inject the backup under that key.
+  const storeB = memStorage();
+  let savedKey = null;
+  const origSet = storeB.set;
+  storeB.set = function (k, v) { if (savedKey === null) savedKey = k; origSet(k, v); };
+  const probe = newEngine(storeB);
+  probe.load();
+  probe.startFocus({ minutes: 1 }); // forces a save, which reveals the key
+  if (!savedKey) throw new Error("no storage key captured from engine save");
+  storeB.set = origSet;
+  const key = savedKey;
+  storeB.set(key, JSON.parse(JSON.stringify(oldBackup)));
+  const e2 = newEngine(storeB);
+  e2.load();
+
+  const got = e2.getSessions(50);
+  const wantRows = oldRows.slice().sort((x, y) => y.startedAt - x.startedAt); // getSessions is newest-first
+  ok(got.length === 2 && got.every((r, i) => JSON.stringify(r) === JSON.stringify(wantRows[i])), "old-backup rows restore unchanged (byte-for-byte)");
+  const stats = e2.getStats();
+  ok(typeof stats === "object" && stats !== null, "stats compute on restored old backup without crashing");
+
+  const a = e2.getState();
+  ok(a.mode === "focus" && a.running === true, "legacy mid-phase active restores as running focus");
+  ok(a.elapsedMs >= 5 * 60000 && a.elapsedMs <= 6 * 60000, "restored active keeps its accumulated time (5m, not restarted)");
+  ok(a.config.focusMinutes === 25, "old partial config survives (focusMinutes 25)");
+  ok(a.schemaVersion !== undefined, "restored state carries the current schema version");
+
+  // Save/load roundtrip: serialize the live state, load into a fresh engine,
+  // compare sessions and config exactly.
+  const saved = JSON.stringify(e2.getState ? JSON.parse(JSON.stringify({ ...e2._dumpForTest ? e2._dumpForTest() : null })) : null);
+  // The engine persists via storage.set; read back what it wrote.
+  const persisted = storeB.get(key);
+  const storeC = memStorage();
+  const e3 = newEngine(storeC);
+  e3.load();
+  // Write the persisted backup under e3's key: same key name by construction.
+  storeC.set(key, JSON.parse(JSON.stringify(persisted)));
+  const e4 = newEngine(storeC);
+  e4.load();
+  const r1 = e2.getSessions(50), r2 = e4.getSessions(50);
+  ok(r1.length === r2.length && JSON.stringify(r1) === JSON.stringify(r2), "save/load roundtrip keeps sessions identical");
+  const c1 = e2.getState().config, c2 = e4.getState().config;
+  ok(JSON.stringify(c1) === JSON.stringify(c2), "save/load roundtrip keeps config identical");
+  ok(persisted.legacyMisc !== undefined && persisted.anotherLegacyKey === "hello", "unknown top-level keys survive a save/load cycle untouched");
+})();
+
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
+
+// 42-45. Phase 4 backup-restore checks: an old backup restores with session
+// rows unchanged, a legacy mid-phase active survives with its elapsed time,
+// unknown top-level keys survive migration, and a save/load roundtrip is exact.
+(function () {
+  const NOWB = 1710000000000;
+  // Old backup: pre-upgrade row shape (no profileId/note/targetMs), partial
+  // config, an active mid-focus phase, and unknown top-level keys.
+  const oldRows = [
+    { id: "s_old1", mode: "focus", kind: null, todoId: "t7", startedAt: NOWB - 50 * 60000, endedAt: NOWB - 20 * 60000, elapsedMs: 30 * 60000, status: "interrupted" },
+    { id: "s_old2", mode: "stopwatch", kind: null, todoId: null, startedAt: NOWB - 10 * 60000, endedAt: NOWB - 5 * 60000, elapsedMs: 5 * 60000, status: "complete" }
+  ];
+  const oldBackup = {
+    config: { focusMinutes: 25, customOldFlag: "keep-me" },
+    completedFocusCount: 7,
+    active: { mode: "focus", running: true, startedAt: NOWB - 8 * 60000, lastResumeAt: NOWB - 3 * 60000, accumulatedMs: 5 * 60000, todoId: "t9" },
+    sessions: oldRows.slice(),
+    legacyMisc: { v: 1 },
+    anotherLegacyKey: "hello"
+  };
+  // createTimerEngine exposes no storage key; capture it from the engine's
+  // own save, then inject the backup under that key.
+  const storeB = memStorage();
+  let savedKey = null;
+  const origSet = storeB.set;
+  storeB.set = function (k, v) { if (savedKey === null) savedKey = k; origSet(k, v); };
+  const probe = newEngine(storeB);
+  probe.load();
+  probe.startFocus({ minutes: 1 }); // forces a save, which reveals the key
+  if (!savedKey) throw new Error("no storage key captured from engine save");
+  storeB.set = origSet;
+  const key = savedKey;
+  storeB.set(key, JSON.parse(JSON.stringify(oldBackup)));
+  const e2 = newEngine(storeB);
+  e2.load();
+
+  const got = e2.getSessions(50);
+  const wantRows = oldRows.slice().sort((x, y) => y.startedAt - x.startedAt); // getSessions is newest-first
+  ok(got.length === 2 && got.every((r, i) => JSON.stringify(r) === JSON.stringify(wantRows[i])), "old-backup rows restore unchanged (byte-for-byte)");
+  const stats = e2.getStats();
+  ok(typeof stats === "object" && stats !== null, "stats compute on restored old backup without crashing");
+
+  const a = e2.getState();
+  ok(a.mode === "focus" && a.running === true, "legacy mid-phase active restores as running focus");
+  ok(a.elapsedMs >= 5 * 60000 && a.elapsedMs <= 6 * 60000, "restored active keeps its accumulated time (5m, not restarted)");
+  ok(a.config.focusMinutes === 25, "old partial config survives (focusMinutes 25)");
+  ok(a.schemaVersion !== undefined, "restored state carries the current schema version");
+
+  // Save/load roundtrip: serialize the live state, load into a fresh engine,
+  // compare sessions and config exactly.
+  const saved = JSON.stringify(e2.getState ? JSON.parse(JSON.stringify({ ...e2._dumpForTest ? e2._dumpForTest() : null })) : null);
+  // The engine persists via storage.set; read back what it wrote.
+  const persisted = storeB.get(key);
+  const storeC = memStorage();
+  const e3 = newEngine(storeC);
+  e3.load();
+  // Write the persisted backup under e3's key: same key name by construction.
+  storeC.set(key, JSON.parse(JSON.stringify(persisted)));
+  const e4 = newEngine(storeC);
+  e4.load();
+  const r1 = e2.getSessions(50), r2 = e4.getSessions(50);
+  ok(r1.length === r2.length && JSON.stringify(r1) === JSON.stringify(r2), "save/load roundtrip keeps sessions identical");
+  const c1 = e2.getState().config, c2 = e4.getState().config;
+  ok(JSON.stringify(c1) === JSON.stringify(c2), "save/load roundtrip keeps config identical");
+  ok(persisted.legacyMisc !== undefined && persisted.anotherLegacyKey === "hello", "unknown top-level keys survive a save/load cycle untouched");
+})();
