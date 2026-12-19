@@ -637,6 +637,7 @@ if(KIND==="pip"){
   var engine = null, onStateCb = null;
   var st = null;
   var startMinutes = null;
+  var lastSyncedFocusMin = null; // focusMinutes the dial last synced from the profile (Settings save re-syncs it)
   var lastSetupSig = '';
   var confirmAction = null;
   var _lastW = 0, _lastH = 0, _lastSec = -1, _pulseTimer = null;
@@ -839,6 +840,12 @@ if(KIND==="pip"){
   function renderSetup(s) {
     var prof = profileOf(s);
     if (startMinutes == null) startMinutes = prof.focusMinutes || 50;
+    // Settings save changes the profile; while idle, follow it. User dial
+    // adjustments (presets, +/-) stand until the profile changes again.
+    if (s.state === 'idle' && prof.focusMinutes && lastSyncedFocusMin !== prof.focusMinutes) {
+      startMinutes = prof.focusMinutes;
+      lastSyncedFocusMin = prof.focusMinutes;
+    }
     if (document.activeElement !== autoCycle) autoCycle.checked = prof.autoCycle !== false;
     timeDisplay.textContent = startMinutes;
     timeUnit.textContent = 'minutes';
@@ -1121,13 +1128,18 @@ if(KIND==="pip"){
 
   setSave.addEventListener('click', function () {
     function num(el, lo, hi, dflt) { var v = parseInt(el.value, 10); if (isNaN(v)) v = dflt; return Math.max(lo, Math.min(hi, v)); }
-    cmdBus.send({ op: 'config', patch: {
+    // Save applies to both the engine config AND the active profile: the
+    // profile is what Start Focus and auto-cycling actually run with, so a
+    // config-only save was silently ignored by every session that followed.
+    var vals = {
       focusMinutes: num(setFocus, 1, 480, 50),
       shortBreakMinutes: num(setShort, 1, 240, 10),
       longBreakMinutes: num(setLong, 1, 480, 15),
       longBreakEvery: num(setEvery, 1, 24, 4),
       dailyTargetMinutes: num(setTarget, 0, 1440, 720)
-    } });
+    };
+    cmdBus.send({ op: 'config', patch: vals });
+    cmdBus.send({ op: 'updateProfile', patch: vals });
     setNote.textContent = 'Saved';
   });
   var historyClose = document.getElementById('historyClose');
