@@ -21,7 +21,7 @@ class DatabaseHelper {
     final path = join(dbPath, fileName);
     return await openDatabase(
       path,
-      version: 4,
+      version: 5,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -83,6 +83,27 @@ class DatabaseHelper {
       )
     ''');
     await db.execute('''
+      CREATE TABLE IF NOT EXISTS timer_sessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        engineId TEXT,
+        todoId INTEGER,
+        startedAt INTEGER NOT NULL,
+        endedAt INTEGER,
+        mode TEXT NOT NULL,
+        kind TEXT,
+        status TEXT NOT NULL,
+        elapsedMs INTEGER NOT NULL,
+        targetMs INTEGER DEFAULT 0,
+        profileId TEXT,
+        note TEXT,
+        FOREIGN KEY (todoId) REFERENCES todos(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_timer_sessions_engine ON timer_sessions(engineId)',
+    );
+
+    await db.execute('''
       CREATE TABLE IF NOT EXISTS smart_lists (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
@@ -114,6 +135,40 @@ class DatabaseHelper {
         dueToday INTEGER DEFAULT 0
       )
     ''');
+    if (oldVersion < 5) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS timer_sessions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          engineId TEXT,
+          todoId INTEGER,
+          startedAt INTEGER NOT NULL,
+          endedAt INTEGER,
+          mode TEXT NOT NULL,
+          kind TEXT,
+          status TEXT NOT NULL,
+          elapsedMs INTEGER NOT NULL,
+          targetMs INTEGER DEFAULT 0,
+          profileId TEXT,
+          note TEXT,
+          FOREIGN KEY (todoId) REFERENCES todos(id) ON DELETE CASCADE
+        )
+      ''');
+      await db.execute(
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_timer_sessions_engine ON timer_sessions(engineId)',
+      );
+      // Additive migration: pomodoro_sessions rows are copied, never deleted,
+      // so the legacy table stays as a rollback point.
+      try {
+        await db.execute('''
+          INSERT INTO timer_sessions (engineId, todoId, startedAt, endedAt, mode, kind, status, elapsedMs, targetMs)
+          SELECT NULL, todoId, startedAt, startedAt + durationMinutes * 60000, 'focus', NULL,
+                 CASE WHEN completed = 1 THEN 'complete' ELSE 'interrupted' END,
+                 durationMinutes * 60000, durationMinutes * 60000
+          FROM pomodoro_sessions
+          WHERE startedAt IS NOT NULL AND durationMinutes IS NOT NULL
+        ''');
+      } catch (_) {}
+    }
     if (oldVersion < 2) {
       await db.execute('ALTER TABLE todos ADD COLUMN tags TEXT DEFAULT ""');
       await db.execute('ALTER TABLE todos ADD COLUMN attachments TEXT DEFAULT ""');
@@ -250,22 +305,57 @@ class DatabaseHelper {
     await batch.commit(noResult: true);
   }
 
-  // Pomodoro session operations
+  // Timer session operations (timer_sessions; legacy pomodoro_sessions kept as-is)
   Future<void> savePomodoroSession(int todoId, DateTime startedAt, int durationMinutes, bool completed) async {
     final db = await database;
-    await db.insert('pomodoro_sessions', {
+    await db.insert('timer_sessions', {
       'todoId': todoId,
       'startedAt': startedAt.millisecondsSinceEpoch,
-      'durationMinutes': durationMinutes,
-      'completed': completed ? 1 : 0,
+      'endedAt': startedAt.millisecondsSinceEpoch + durationMinutes * 60000,
+      'mode': 'focus',
+      'status': completed ? 'complete' : 'interrupted',
+      'elapsedMs': durationMinutes * 60000,
+      'targetMs': durationMinutes * 60000,
     });
+  }
+
+  /// Mirrors one engine session record into timer_sessions.
+  Future<void> upsertTimerSession(Map<String, dynamic> s) async {
+    final db = await database;
+    await db.insert(
+      'timer_sessions',
+      {
+        'engineId': s['id'],
+        'todoId': s['todoId'],
+        'startedAt': s['startedAt'],
+        'endedAt': s['endedAt'],
+        'mode': s['mode'],
+        'kind': s['kind'],
+        'status': s['status'],
+        'elapsedMs': s['elapsedMs'],
+        'targetMs': s['targetMs'] ?? 0,
+        'profileId': s['profileId'],
+        'note': s['note'],
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteTimerSessionByEngineId(String engineId) async {
+    final db = await database;
+    await db.delete('timer_sessions', where: 'engineId = ?', whereArgs: [engineId]);
+  }
+
+  Future<List<Map<String, dynamic>>> getAllTimerSessions() async {
+    final db = await database;
+    return await db.query('timer_sessions', orderBy: 'startedAt DESC');
   }
 
   Future<int> getPomodoroCount(int todoId) async {
     final db = await database;
     final result = await db.rawQuery(
-      'SELECT COUNT(*) as count FROM pomodoro_sessions WHERE todoId = ? AND completed = 1',
-      [todoId],
+      'SELECT COUNT(*) as count FROM timer_sessions WHERE todoId = ? AND status = ? AND mode = ?',
+      [todoId, 'complete', 'focus'],
     );
     return Sqflite.firstIntValue(result) ?? 0;
   }
@@ -273,8 +363,8 @@ class DatabaseHelper {
   Future<int> getPomodoroMinutes(int todoId) async {
     final db = await database;
     final result = await db.rawQuery(
-      'SELECT COALESCE(SUM(durationMinutes), 0) as total FROM pomodoro_sessions WHERE todoId = ? AND completed = 1',
-      [todoId],
+      'SELECT COALESCE(SUM(elapsedMs), 0) as total FROM timer_sessions WHERE todoId = ? AND status = ? AND mode = ?',
+      [todoId, 'complete', 'focus'],
     );
     return Sqflite.firstIntValue(result) ?? 0;
   }
@@ -282,8 +372,8 @@ class DatabaseHelper {
   Future<int> getPomodoroMinutesSince(int sinceMs) async {
     final db = await database;
     final result = await db.rawQuery(
-      'SELECT COALESCE(SUM(durationMinutes), 0) as total FROM pomodoro_sessions WHERE completed = 1 AND startedAt >= ?',
-      [sinceMs],
+      'SELECT COALESCE(SUM(elapsedMs), 0) as total FROM timer_sessions WHERE status = ? AND mode IN (?, ?) AND startedAt >= ?',
+      ['complete', 'focus', 'manual', sinceMs],
     );
     return Sqflite.firstIntValue(result) ?? 0;
   }
@@ -291,7 +381,7 @@ class DatabaseHelper {
   Future<int> getTotalPomodoroMinutes() async {
     final db = await database;
     final result = await db.rawQuery(
-      'SELECT COALESCE(SUM(durationMinutes), 0) as total FROM pomodoro_sessions WHERE completed = 1',
+      'SELECT COALESCE(SUM(elapsedMs), 0) as total FROM timer_sessions WHERE status = ? AND mode IN (?, ?)',
     );
     return Sqflite.firstIntValue(result) ?? 0;
   }
