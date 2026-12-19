@@ -1155,7 +1155,9 @@ if(KIND==="pip"){
       var blob = new Blob([csv], { type: 'text/csv' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'pomodoro-sessions-' + new Date().toISOString().slice(0, 10) + '.csv';
+      var nowD = new Date();
+      var localDate = nowD.getFullYear() + '-' + String(nowD.getMonth() + 1).padStart(2, '0') + '-' + String(nowD.getDate()).padStart(2, '0');
+      a.download = 'pomodoro-sessions-' + localDate + '.csv';
       document.body.appendChild(a);
       a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 500);
