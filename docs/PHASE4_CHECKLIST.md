@@ -1,0 +1,71 @@
+# Phase 4: 40-scenario verification checklist
+
+Statuses: V = verified live in a real browser on the deployed Pages site (date noted),
+E = covered by automated tests (test/timer-adapter.test.js, 54/54), A = static analysis
+only, P = pending live check, N = cannot run in this environment (state why).
+
+## Setup, presets, profiles
+1. Default dial 50/10 on first run. V (Dec 18 live check)
+2. Classic 25/5 preset kept and selectable. V (Dec 18)
+3. Deep Work 50/10 preset. V (Dec 18)
+4. Sprint 15/5 preset. V (Dec 18)
+5. Dial +/- adjust in 5-minute steps. V (Dec 18)
+6. Daily target 12h default, configurable. V (Dec 18 settings round-trip)
+
+## Focus/break lifecycle and prompts
+7. Start focus runs on wall-clock math (no tick drift). E (engine tests)
+8. Space start/pause. V (Dec 18)
+9. Focus completes, break follows per auto-cycle. E + V (Dec 18)
+10. Auto-cycle off leaves pause between phases. P
+11. Long break every 4th focus. E
+12. Skipping a break asks start-next-focus / stay-paused. V (Dec 18, engine + UI)
+13. Interrupting focus ALWAYS asks continue / break / reset. V (Dec 18)
+14. Skipped focus records status skipped with elapsed time. E
+
+## Session records
+15. Interrupted session recorded, never counted complete. E + V (Dec 18)
+16. Skipped break recorded. E
+17. Stopwatch session recorded with elapsed. E
+18. Manual entry add (min + note). V (Dec 19, 01:45 fire)
+19. Edit session recalculates stats from records. V (Dec 18: 45m->60m->interrupted)
+20. Delete session with confirm + recalc. V (Dec 18)
+
+## Stats and analytics
+21. Today/weekly/monthly stats. V (Dec 18)
+22. Streaks, completed vs interrupted, longest. E (stats shape) + V (Dec 18 main panel)
+23. Hourly spread + task distribution + daily-target bar. V (Dec 19 be7e087 floating panel upgrade, live-checked 21:45 fire)
+24. Stats recalculate from persisted records after edit/delete (nothing cached). V (Dec 18)
+
+## History
+25. Rows sorted newest-first by startedAt. V (Dec 20, 7199cd4, ?v=13)
+26. CSV export downloads with header + all rows, correct escaping. V (Dec 20, two live exports)
+27. CSV filename uses local date. V (Dec 20, 412c5f7 on ?v=13)
+28. Print/PDF sheet via browser print. P (print dialog not drivable headless)
+
+## Stopwatch
+29. Stopwatch mode with mode-switch confirmation. V (Dec 18)
+30. Mode switch while running/time logged asks, never silently discards. V (Dec 20 web panel eebd73b web-side; Electron side eebd73b)
+
+## Tasks
+31. Session attaches to an existing todo (recorded with todoId). V (Dec 18)
+32. No mid-focus task switching. E
+
+## Persistence and recovery
+33. Refresh/restart mid-session resumes with accumulated time. E
+34. 2h-absence prompt on return. E
+35. Missed-transition reconciliation on load. E
+36. Old backup restores byte-for-byte; partial config + unknown keys survive. E (b952edc tests #42-45)
+37. Storage under 512KB cap with rolling trim keeping newest 90 days. E
+
+## Keyboard shortcuts
+38. All 8 shortcuts (space/r/s/f/+/-/n/escape). V (Dec 18)
+39. Disabled while typing in inputs; bindings customizable in config. V (Dec 18 inputs; customization stored in config E)
+
+## Platform parity
+40. Electron: engine in main process, JSON persistence, compact-mode always-on-top. Code-level + E only; GUI runtime N (no display server in this environment)
+    Flutter: provider on the shared engine, SQLite v4->v5 migration preserving pomodoro_sessions. A + E (sqlite migration validated; no dart/flutter toolchain here, runtime N; Android overlay N)
+
+## Honest gaps (as of Dec 20, 2026)
+- Electron GUI runtime never exercised (no display server here). Code + unit tests only.
+- Flutter/Android runtime never exercised (no toolchain/emulator here). Analyze clean, engine port byte-identical to JS, migration validated in sqlite.
+- Print/PDF sheet, auto-cycle-off flow: pending live checks.
