@@ -354,6 +354,24 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
 .task-row { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 2px 0 10px; }
 .task-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
 #taskSelect { max-width: 200px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--chip); color: var(--text); font: inherit; font-size: 12px; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
+.stat-cell { background: var(--chip); border-radius: 10px; padding: 8px 4px; text-align: center; }
+.stat-cell .stat-num { font-size: 14px; font-weight: 700; }
+.target-card { background: var(--chip); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; text-align: center; }
+.target-card .stat-num { font-size: 20px; }
+.target-bar { height: 8px; background: var(--border); border-radius: 999px; overflow: hidden; margin: 6px 0 4px; }
+.target-fill { height: 100%; background: var(--focus); border-radius: 999px; transition: width .4s ease; }
+.stat-sub { font-size: 9px; opacity: .65; text-transform: uppercase; letter-spacing: .5px; margin: 12px 0 4px; }
+.hour-strip { display: flex; gap: 2px; align-items: flex-end; height: 54px; }
+.hour-bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+.hour-fill { background: var(--focus); border-radius: 2px 2px 0 0; min-height: 1px; }
+.hour-bar:not(.filled) .hour-fill { background: var(--chip); }
+.hour-lbl { font-size: 8px; opacity: .55; text-align: center; }
+.todo-dist { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.td-name { flex: 1; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-bar { width: 70px; height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; flex-shrink: 0; }
+.td-fill { height: 100%; background: var(--focus); border-radius: 3px; }
+.td-min { font-size: 10px; opacity: .65; flex-shrink: 0; }
 .bar-day { font-size: 8px; opacity: .55; margin-top: 3px; }
 .stats-caption { font-size: 9px; opacity: .55; text-align: center; margin-top: 4px; }
 .stats-empty { font-size: 11px; opacity: .6; text-align: center; padding: 18px 0; }
@@ -439,11 +457,66 @@ if(KIND==="pip"){
 } else {
   /* Standalone (opened directly, no parent frame): answer queries from this
      page's own storage so History / Stats / the task picker still load. */
+  /* Standalone fallback: same stats rules as the engine's getStats, computed
+     from this page's own storage. Completed focus time and manual entries
+     count toward minutes; interrupted and skipped never do. */
+  function localStats(sessions, timerData, todos){
+    var titles = {}, i;
+    for (i = 0; i < todos.length; i++) if (todos[i] && todos[i].id != null) titles[todos[i].id] = todos[i].title || todos[i].text || "";
+    function dayStart(t){ var d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); }
+    function dayKey(t){ var d = new Date(t); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+    function focusMin(x){
+      if (x.mode === "focus" && x.status === "complete") return (x.elapsedMs || 0) / 60000;
+      if (x.mode === "manual") return (x.elapsedMs || 0) / 60000;
+      return 0;
+    }
+    var now = Date.now(), d0 = dayStart(now), w0 = d0 - 6 * 86400000, m0 = d0 - 29 * 86400000;
+    var perDay = {}, byHour = {}, byTodo = {}, counts = { complete: 0, interrupted: 0, skipped: 0, manual: 0 };
+    var todayMin = 0, weekMin = 0, monthMin = 0, longest = 0;
+    for (i = 0; i < sessions.length; i++) {
+      var x = sessions[i];
+      if (!x) continue;
+      if (counts[x.status] !== undefined) counts[x.status]++;
+      var m = focusMin(x);
+      if ((x.mode === "focus" || x.mode === "stopwatch") && x.status === "complete" && (x.elapsedMs || 0) > longest) longest = x.elapsedMs || 0;
+      if (m <= 0) continue;
+      var key = dayKey(x.startedAt);
+      perDay[key] = (perDay[key] || 0) + m;
+      if (x.startedAt >= d0) { todayMin += m; var h = new Date(x.startedAt).getHours(); byHour[h] = (byHour[h] || 0) + m; }
+      if (x.startedAt >= w0) weekMin += m;
+      if (x.startedAt >= m0) monthMin += m;
+      if (x.todoId != null) {
+        byTodo[x.todoId] = byTodo[x.todoId] || { minutes: 0, sessions: 0 };
+        byTodo[x.todoId].minutes += m; byTodo[x.todoId].sessions++;
+      }
+    }
+    var streak = 0, cursor = d0;
+    if (!(perDay[dayKey(d0)] > 0)) cursor = d0 - 86400000;
+    while (perDay[dayKey(cursor)] > 0 && streak < 3650) { streak++; cursor -= 86400000; }
+    var byHourOut = [];
+    for (i = 0; i < 24; i++) if (byHour[i]) byHourOut.push({ hour: i, minutes: Math.round(byHour[i]) });
+    var byTodoOut = [];
+    for (var tid in byTodo) byTodoOut.push({ todoId: Number(tid), minutes: Math.round(byTodo[tid].minutes), sessions: byTodo[tid].sessions });
+    byTodoOut.sort(function (a, b) { return b.minutes - a.minutes; });
+    var profs = (timerData && timerData.profiles) || [], act = timerData && timerData.activeProfileId, target = 0;
+    for (i = 0; i < profs.length; i++) if (profs[i].id === act) target = profs[i].dailyTargetMinutes || 0;
+    if (!target && profs.length) target = profs[0].dailyTargetMinutes || 0;
+    return {
+      todayMinutes: Math.round(todayMin), weekMinutes: Math.round(weekMin), monthMinutes: Math.round(monthMin),
+      dailyTargetMinutes: target, counts: counts, longestSessionMs: longest, streakDays: streak,
+      byHour: byHourOut, byTodo: byTodoOut, perDay: perDay, todoTitles: titles
+    };
+  }
+
   function localQuery(q){
     if(q==="sessions"){
       var d=lsGet("todoapp-timer-v1"), ud=lsGet("todoapp-web-data"), titles={}, todos=(ud&&ud.todos)||[];
       for(var i=0;i<todos.length;i++) if(todos[i]&&todos[i].id!=null) titles[todos[i].id]=todos[i].title||todos[i].text||"";
       return {sessions:(d&&d.sessions)||[], todoTitles:titles};
+    }
+    if(q==="stats"){
+      var t3=lsGet("todoapp-timer-v1"), ud3=lsGet("todoapp-web-data");
+      return {stats: localStats((t3&&t3.sessions)||[], t3, (ud3&&ud3.todos)||[])};
     }
     if(q==="todos"){
       var ud2=lsGet("todoapp-web-data"), out=[], todos2=(ud2&&ud2.todos)||[];
@@ -946,12 +1019,82 @@ if(KIND==="pip"){
   var statsView = document.getElementById('statsView');
   var statsBody = document.getElementById('statsBody');
 
+  function fmtHM(min) {
+    if (min >= 60) { var h = Math.floor(min / 60); return h + 'h' + (min % 60 ? ' ' + (min % 60) + 'm' : ''); }
+    return min + ' min';
+  }
+
   function fmtDay(ts) {
     var d = new Date(ts);
     return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()];
   }
 
+  function statCell(num, cap) {
+    return '<div class="stat-cell"><div class="stat-num">' + num + '</div><div class="stat-label">' + cap + '</div></div>';
+  }
+  function hourStrip(byHour) {
+    var max = 1, i;
+    for (i = 0; i < byHour.length; i++) if (byHour[i].minutes > max) max = byHour[i].minutes;
+    var cells = '';
+    for (var h = 0; h < 24; h++) {
+      var mins = 0;
+      for (i = 0; i < byHour.length; i++) if (byHour[i].hour === h) { mins = byHour[i].minutes; break; }
+      var pct = Math.round(mins / max * 100);
+      cells += '<div class="hour-bar' + (mins ? ' filled' : '') + '" title="' + h + ':00 \u00B7 ' + mins + ' min">' +
+        '<div class="hour-fill" style="height:' + pct + '%"></div>' +
+        '<span class="hour-lbl">' + (h % 6 === 0 ? h : '') + '</span></div>';
+    }
+    return '<div class="hour-strip">' + cells + '</div>';
+  }
+  function todoDist(byTodo, todoTitles) {
+    if (!byTodo.length) return '<div class="stats-empty" style="padding:8px 0;text-align:left">No task-linked focus yet. Start a focus from the task picker.</div>';
+    var total = 0, i;
+    for (i = 0; i < byTodo.length; i++) total += byTodo[i].minutes;
+    if (!total) total = 1;
+    var out = '';
+    for (i = 0; i < byTodo.length && i < 5; i++) {
+      var t = byTodo[i];
+      var name = (todoTitles && todoTitles[t.todoId]) || ('Task ' + t.todoId);
+      if (name.length > 30) name = name.slice(0, 29) + '\u2026';
+      var pct = Math.round(t.minutes / total * 100);
+      out += '<div class="todo-dist"><div class="td-name">' + esc(name) + '</div>' +
+        '<div class="td-bar"><div class="td-fill" style="width:' + pct + '%"></div></div>' +
+        '<span class="td-min">' + fmtHM(t.minutes) + '</span></div>';
+    }
+    return out;
+  }
   function renderStats() {
+    /* Ask the engine for its full stats (streak, month, hourly spread, task
+       distribution). Falls back to the old summary if the parent cannot
+       answer yet. */
+    window.pomodoroApi.query("stats").then(function (res) {
+      if (!res || !res.stats) { legacyStats(); return; }
+      var s = res.stats;
+      var titles = s.todoTitles || {};
+      window.pomodoroApi.query("sessions").then(function (r2) {
+        if (r2 && r2.todoTitles) titles = r2.todoTitles;
+        var c = s.counts || {};
+        var target = s.dailyTargetMinutes || 0;
+        var pct = target ? Math.min(100, Math.round(s.todayMinutes / target * 100)) : 0;
+        statsBody.innerHTML =
+          '<div class="target-card"><div class="stat-num">' + fmtHM(s.todayMinutes) + '</div><div class="stat-label">focus today</div>' +
+          '<div class="target-bar"><div class="target-fill" style="width:' + pct + '%"></div></div>' +
+          '<div class="stat-label">target ' + fmtHM(target) + ' \u00B7 ' + pct + '%</div></div>' +
+          '<div class="stat-grid">' +
+          statCell(fmtHM(s.weekMinutes), 'this week') +
+          statCell(fmtHM(s.monthMinutes), 'this month') +
+          statCell(s.streakDays + 'd', 'streak') +
+          statCell(fmtHM(Math.round((s.longestSessionMs || 0) / 60000)), 'longest') +
+          statCell((c.complete || 0) + ' \u2713 \u00B7 ' + (c.interrupted || 0) + ' \u23F8', 'done / paused') +
+          statCell((c.skipped || 0) + ' \u293C \u00B7 ' + (c.manual || 0) + ' \u270D', 'skipped / manual') +
+          '</div>' +
+          '<div class="stat-sub">focus by hour today</div>' + hourStrip(s.byHour || []) +
+          '<div class="stat-sub">where the time went</div>' + todoDist(s.byTodo || [], titles);
+      });
+    });
+  }
+
+  function legacyStats() {
     window.pomodoroApi.query("sessions").then(function (res) {
       if (!res || !res.sessions) { statsBody.innerHTML = '<div class="stats-empty">No session data yet.</div>'; return; }
       var list = res.sessions;

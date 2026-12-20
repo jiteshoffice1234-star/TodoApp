@@ -265,6 +265,8 @@ function pomoQuery(d) {
       for (var i = 0; i < todos.length; i++) if (todos[i] && todos[i].id != null) out.push({ id: todos[i].id, title: todos[i].title || todos[i].text || "" });
       answer({ todos: out });
     });
+  } else if (d.q === "stats") {
+    answer({ stats: engine.getStats() });
   } else {
     answer(null);
   }
