@@ -40,7 +40,7 @@ only, P = pending live check, N = cannot run in this environment (state why).
 25. Rows sorted newest-first by startedAt. V (Dec 20, 7199cd4, ?v=13)
 26. CSV export downloads with header + all rows, correct escaping. V (Dec 20, two live exports)
 27. CSV filename uses local date. V (Dec 20, 412c5f7 on ?v=13)
-28. Print/PDF sheet via browser print. P (print dialog not drivable headless)
+28. Print/PDF sheet via browser print. V (Dec 21 web standalone live: Print / PDF on history opens a report window with summary line + all rows, print button inside; the OS print dialog itself is not drivable headless, so the dialog step is user-side)
 
 ## Stopwatch
 29. Stopwatch mode with mode-switch confirmation. V (Dec 18)
