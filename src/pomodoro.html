@@ -1052,13 +1052,24 @@ body.is-break .target-fill { background: var(--break); }
   [cfgFocus, cfgShort, cfgLong, cfgEvery, cfgTarget].forEach(function (inp) {
     inp.addEventListener('change', function () { saveConfig(); });
   });
-  document.getElementById('newFocus').addEventListener('click', function (e) { e.stopPropagation(); eop('startFocus', [{}]).then(refreshAll); });
+  // Parity with the web floating panel: starting a new session while one is
+  // running (or has already logged time) asks first; the engine would record
+  // the running session as interrupted without it.
+  function withSwitchConfirm(run, title) {
+    const s = fullState;
+    const needConfirm = s && s.mode && (s.running || s.elapsedMs > 0);
+    if (!needConfirm) { run(); return; }
+    if (window.confirm(title + ' The current session is recorded as interrupted.')) run();
+  }
+  document.getElementById('newFocus').addEventListener('click', function (e) { e.stopPropagation(); withSwitchConfirm(function () { eop('startFocus', [{}]).then(refreshAll); }, 'Start focus?'); });
   document.getElementById('newBreak').addEventListener('click', function (e) {
     e.stopPropagation();
-    const kind = fullState && fullState.nextBreakKind === 'long' ? 'long' : 'short';
-    eop('startBreak', [kind]).then(refreshAll);
+    withSwitchConfirm(function () {
+      const kind = fullState && fullState.nextBreakKind === 'long' ? 'long' : 'short';
+      eop('startBreak', [kind]).then(refreshAll);
+    }, 'Start break?');
   });
-  document.getElementById('newStopwatch').addEventListener('click', function (e) { e.stopPropagation(); eop('startStopwatch', [{}]).then(refreshAll); });
+  document.getElementById('newStopwatch').addEventListener('click', function (e) { e.stopPropagation(); withSwitchConfirm(function () { eop('startStopwatch', [{}]).then(refreshAll); }, 'Start stopwatch?'); });
   const profAddBtn = document.getElementById('profAdd');
   if (profAddBtn) profAddBtn.addEventListener('click', function (e) {
     e.stopPropagation();
@@ -1160,7 +1171,7 @@ body.is-break .target-fill { background: var(--break); }
           return;
         }
         taskNote = '';
-        eop('startFocus', [{ todoId: t.id }]).then(function () { refreshAll(); });
+        withSwitchConfirm(function () { eop('startFocus', [{ todoId: t.id }]).then(function () { refreshAll(); }); }, 'Start focus?');
       });
       panel.appendChild(row);
     });
@@ -1195,7 +1206,7 @@ body.is-break .target-fill { background: var(--break); }
       if (fullState && fullState.awaiting) return; // the prompt owns the choice
       if (fullState && fullState.mode) { eop('startPauseToggle'); }
       else if (!setupView.classList.contains('hidden')) { startBtn.click(); }
-      else { eop('startFocus', [{}]).then(refreshAll); }
+      else { withSwitchConfirm(function () { eop('startFocus', [{}]).then(refreshAll); }, 'Start focus?'); }
     } else if (keyMatches('reset', e)) {
       api.sendCommand('reset');
     } else if (keyMatches('skip', e)) {
