@@ -16,7 +16,7 @@ only, P = pending live check, N = cannot run in this environment (state why).
 7. Start focus runs on wall-clock math (no tick drift). E (engine tests)
 8. Space start/pause. V (Dec 18)
 9. Focus completes, break follows per auto-cycle. E + V (Dec 18)
-10. Auto-cycle off leaves pause between phases. P
+10. Auto-cycle off leaves pause between phases. V (Dec 21 web standalone live: auto-cycle off -> focus finished records complete, returns to idle, no break; auto-cycle on -> short break auto-starts, skip asks start-next-focus/stay-paused)
 11. Long break every 4th focus. E
 12. Skipping a break asks start-next-focus / stay-paused. V (Dec 18, engine + UI)
 13. Interrupting focus ALWAYS asks continue / break / reset. V (Dec 18)
