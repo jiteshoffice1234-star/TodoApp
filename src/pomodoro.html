@@ -1136,7 +1136,7 @@ body.is-break .target-fill { background: var(--break); }
   const expTask = document.getElementById('expTask');
   let todoList = [];
   let taskNote = '';
-  let shortcuts = { startPause: 'Space', reset: 'r', skip: 's', finish: 'f', plus: '+', minus: '-', newEntry: 'n', escape: 'Escape' };
+  let shortcuts = { startPause: 'Space', reset: 'r', skip: 's', finish: 'f', distraction: 'd', plus: '+', minus: '-', newEntry: 'n', escape: 'Escape' };
 
   function loadTodos() {
     return api.todos ? api.todos().then(function (x) { todoList = x || []; return x; }).catch(function () { return []; })
@@ -1234,6 +1234,11 @@ body.is-break .target-fill { background: var(--break); }
       Object.keys(expPanels).forEach(function (k) { expPanels[k].classList.toggle('active', k === 'settings'); });
       const mm = document.getElementById('manualMin');
       if (mm) mm.focus();
+    } else if (keyMatches('distraction', e)) {
+      // Log distraction, same as the 😤 pill: focus only, not on breaks or the stopwatch
+      if (fullState && fullState.mode === 'focus') {
+        api.op('logDistraction').then(refreshAll);
+      }
     } else if (keyMatches('escape', e)) {
       if (expanded) closeExpanded();
     }
