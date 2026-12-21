@@ -194,6 +194,7 @@ function createTimerEngine(opts) {
       startedAt: opts.startedAt != null ? opts.startedAt : a.startedAt,
       endedAt: opts.endedAt != null ? opts.endedAt : t,
       elapsedMs: el, targetMs: a.targetMs || 0,
+      distractions: (a.distractions || []).length,
       status: status
     };
     data.sessions.push(s);
@@ -210,7 +211,8 @@ function createTimerEngine(opts) {
       startedAt: start, lastResumeAt: start,
       accumulatedMs: 0, targetMs: targetMs,
       profileId: data.activeProfileId,
-      todoId: todoId != null ? todoId : null
+      todoId: todoId != null ? todoId : null,
+      distractions: []
     };
     data.awaiting = null;
     save(); notify();
@@ -652,6 +654,16 @@ function createTimerEngine(opts) {
     };
   }
 
+  function logDistraction() {
+    var a = data.active;
+    if (!a || a.mode !== "focus") return null;
+    if (!a.distractions) a.distractions = [];
+    if (a.distractions.length >= 99) return a.distractions.length;
+    a.distractions.push({ at: nowFn() });
+    save(); notify();
+    return a.distractions.length;
+  }
+
   // ---------- external surface ----------
   function getState() {
     var a = data.active;
@@ -671,6 +683,7 @@ function createTimerEngine(opts) {
       remainingMs: a && a.targetMs > 0 ? Math.max(0, a.targetMs - el) : 0,
       progress: a && a.targetMs > 0 ? Math.min(1, el / a.targetMs) : 0,
       todoId: a ? a.todoId : null,
+      distractions: a ? (a.distractions || []).length : 0,
       activeProfileId: data.activeProfileId,
       profiles: data.profiles,
       presets: data.presets,
@@ -698,6 +711,7 @@ function createTimerEngine(opts) {
     pause: pause, resume: resume, startPauseToggle: startPauseToggle,
     finish: finish, skipBreak: skipBreak, reset: reset, interrupt: interrupt,
     resolveAwaiting: resolveAwaiting, adjustRemaining: adjustRemaining,
+    logDistraction: logDistraction,
     addManualEntry: addManualEntry, updateSession: updateSession, deleteSession: deleteSession,
     setConfig: setConfig, setShortcuts: setShortcuts,
     addProfile: addProfile, setActiveProfile: setActiveProfile, confirmProfileSwitch: confirmProfileSwitch,

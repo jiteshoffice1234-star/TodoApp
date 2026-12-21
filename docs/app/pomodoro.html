@@ -652,6 +652,7 @@ if(KIND==="pip"){
     </div>
     <button class="pill-btn" id="pillPlay" title="Pause / Resume (Space)">⏸</button>
     <button class="pill-btn pill-extra" id="pillFinish" title="Finish now, time is recorded (F)">⏹</button>
+    <button class="pill-btn pill-extra" id="pillDistraction" title="Log a distraction — counts on this focus" style="display:none">😤</button>
     <button class="pill-btn pill-extra" id="pillSkip" title="Skip — records the time and asks what next (S)">⏭</button>
     <button class="pill-btn pill-extra" id="pillClose" title="Stop &amp; ask (R)">✕</button>
   </div>
@@ -684,6 +685,7 @@ if(KIND==="pip"){
   var pillLabel = document.getElementById('pillLabel');
   var pillEmoji = document.getElementById('pillEmoji');
   var pillPlay = document.getElementById('pillPlay');
+  var pillDistraction = document.getElementById('pillDistraction');
   var pillSkip = document.getElementById('pillSkip');
   var pillFinish = document.getElementById('pillFinish');
   var pillClose = document.getElementById('pillClose');
@@ -775,6 +777,7 @@ if(KIND==="pip"){
       case 'finish': if (s.mode) engine.finish(); break;
       case 'stop': if (s.mode) engine.reset(); break;
       case 'adjust': engine.adjustRemaining(c.delta || 0); break;
+      case 'distraction': engine.logDistraction(); break;
       case 'resolve': engine.resolveAwaiting(c.choice); break;
       case 'config': engine.setConfig(c.patch || {}); break;
       case 'updateProfile': engine.updateProfile(c.id || engine.getState().activeProfileId, c.patch || {}); break;
@@ -975,6 +978,9 @@ if(KIND==="pip"){
       var secs = Math.round((stopwatch ? s.elapsedMs : s.remainingMs) / 1000);
       pillTimer.textContent = fmtClock(secs, stopwatch);
       pillPlay.textContent = s.running ? '⏸' : '▶';
+      var dcount = s.distractions || 0;
+      pillDistraction.style.display = (!isBreak && !stopwatch) ? '' : 'none';
+      pillDistraction.textContent = dcount > 0 ? ('😤' + dcount) : '😤';
       pillRing.style.strokeDashoffset = String(PILL_C * (1 - (stopwatch ? 0 : (s.progress || 0))));
       if (secs !== _lastSec) {
         _lastSec = secs;
@@ -1429,7 +1435,7 @@ if(KIND==="pip"){
         row.innerHTML =
           '<span class="h-icon">' + info.icon + '</span>' +
           '<div class="h-meta">' +
-          '<div class="h-line">' + esc(info.name + ' · ' + fmtMin(s.elapsedMs) + ' · ' + (s.status || '')) + '</div>' +
+          '<div class="h-line">' + esc(info.name + ' · ' + fmtMin(s.elapsedMs) + ' · ' + (s.status || '') + (s.distractions > 0 ? ' · ' + s.distractions + ' distraction' + (s.distractions > 1 ? 's' : '') : '')) + '</div>' +
           '<div class="h-sub">' + esc(fmtWhen(s.startedAt) + (todo ? ' · ' + todo : '') + (s.note ? ' · ' + s.note : '')) + '</div>' +
           '</div>' +
           '<button class="h-btn" title="Edit">✎</button>' +
@@ -1487,6 +1493,7 @@ if(KIND==="pip"){
   pillPlay.addEventListener('click', function (e) { e.stopPropagation(); cmdBus.send({ op: 'toggle' }); });
   pillSkip.addEventListener('click', function (e) { e.stopPropagation(); cmdBus.send({ op: 'skip' }); });
   pillFinish.addEventListener('click', function (e) { e.stopPropagation(); cmdBus.send({ op: 'finish' }); });
+  pillDistraction.addEventListener('click', function (e) { e.stopPropagation(); cmdBus.send({ op: 'distraction' }); });
   pillClose.addEventListener('click', function (e) {
     e.stopPropagation();
     cmdBus.send({ op: 'stop' });   // records the time; the engine asks what next
