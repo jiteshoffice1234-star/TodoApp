@@ -26,7 +26,7 @@ var DEFAULT_CONFIG = {
 
 var DEFAULT_SHORTCUTS = {
   startPause: "Space", reset: "r", skip: "s", finish: "f",
-  plus: "+", minus: "-", newEntry: "n", escape: "Escape"
+  plus: "+", minus: "-", newEntry: "n", distraction: "d", escape: "Escape"
 };
 
 var DEFAULT_PRESETS = [

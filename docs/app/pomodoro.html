@@ -614,6 +614,7 @@ if(KIND==="pip"){
       <div class="keys-row"><span class="keys-label">Reset</span><button class="keys-btn" data-act="reset"></button></div>
       <div class="keys-row"><span class="keys-label">Skip / stop</span><button class="keys-btn" data-act="skip"></button></div>
       <div class="keys-row"><span class="keys-label">Finish phase</span><button class="keys-btn" data-act="finish"></button></div>
+      <div class="keys-row"><span class="keys-label">Log distraction</span><button class="keys-btn" data-act="distraction"></button></div>
       <div class="keys-row"><span class="keys-label">+5 min</span><button class="keys-btn" data-act="plus"></button></div>
       <div class="keys-row"><span class="keys-label">&#8722;5 min</span><button class="keys-btn" data-act="minus"></button></div>
       <div class="keys-row"><span class="keys-label">New manual entry</span><button class="keys-btn" data-act="newEntry"></button></div>
@@ -1213,7 +1214,7 @@ if(KIND==="pip"){
   var keysClose = document.getElementById('keysClose');
   var keysReset = document.getElementById('keysReset');
   var keysNote = document.getElementById('keysNote');
-  var DEFAULT_KEYS = { startPause: 'Space', reset: 'r', skip: 's', finish: 'f', plus: '+', minus: '-', newEntry: 'n', escape: 'Escape' };
+  var DEFAULT_KEYS = { startPause: 'Space', reset: 'r', skip: 's', finish: 'f', plus: '+', minus: '-', newEntry: 'n', distraction: 'd', escape: 'Escape' };
   var keysCapturing = null;
   function renderKeys() {
     var sc = (st && st.shortcuts) || DEFAULT_KEYS;
@@ -1522,6 +1523,7 @@ if(KIND==="pip"){
     else if (k === (sc.reset || 'r')) { cmdBus.send({ op: 'reset' }); }
     else if (k === (sc.skip || 's')) { cmdBus.send({ op: 'skip' }); }
     else if (k === (sc.finish || 'f')) { cmdBus.send({ op: 'finish' }); }
+    else if (k === (sc.distraction || 'd')) { cmdBus.send({ op: 'distraction' }); }
     else if (k === (sc.plus || '+')) { cmdBus.send({ op: 'adjust', delta: 5 }); }
     else if (k === (sc.minus || '-')) { cmdBus.send({ op: 'adjust', delta: -5 }); }
     else if (k === (sc.newEntry || 'n')) { if (!e.repeat) showHistory(); }
