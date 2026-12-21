@@ -23,6 +23,8 @@ function legacyState(s, extra) {
     isBreak: s.mode === "break",
     isStopped: idle,
     sessionCount: s.completedFocusCount || 0,
+    distractions: s.distractions || 0,
+    isStopwatch: isStopwatch,
     skipBreaks: !!extra.skipBreaks,
     currentTodoId: s.mode ? (s.todoId != null ? s.todoId : (extra.todoId != null ? extra.todoId : null)) : (extra.todoId != null ? extra.todoId : null),
     todoTitle: extra.todoTitle || null,

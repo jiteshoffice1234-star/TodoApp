@@ -565,7 +565,7 @@ const TIMER_OPS = {
   startFocus: 1, startBreak: 1, startStopwatch: 1, pause: 1, resume: 1,
   startPauseToggle: 1, finish: 1, skipBreak: 1, reset: 1, interrupt: 1,
   resolveAwaiting: 1, adjustRemaining: 1, addManualEntry: 1, updateSession: 1,
-  deleteSession: 1, setConfig: 1, setShortcuts: 1, addProfile: 1,
+  deleteSession: 1, setConfig: 1, setShortcuts: 1, logDistraction: 1, addProfile: 1,
   setActiveProfile: 1, confirmProfileSwitch: 1, updateProfile: 1,
   savePreset: 1, deletePreset: 1, tick: 1
 };

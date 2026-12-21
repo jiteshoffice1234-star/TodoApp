@@ -453,6 +453,7 @@ body.is-break .target-fill { background: var(--break); }
     </div>
     <button class="pill-btn" id="pillPlay" title="Pause/Resume">⏸</button>
     <button class="pill-btn pill-extra" id="pillSkip" title="Skip to next">⏭</button>
+    <button class="pill-btn pill-extra" id="pillDistraction" title="Log a distraction — counts on this focus" style="display:none">😤</button>
     <button class="pill-btn pill-extra" id="pillExpand" title="Expand panel">▣</button>
     <button class="pill-btn pill-extra" id="pillClose" title="Stop & close">✕</button>
   </div>
@@ -525,6 +526,7 @@ body.is-break .target-fill { background: var(--break); }
   const pillEmoji = document.getElementById('pillEmoji');
   const pillPlay = document.getElementById('pillPlay');
   const pillSkip = document.getElementById('pillSkip');
+  const pillDistraction = document.getElementById('pillDistraction');
   const pillClose = document.getElementById('pillClose');
   const setupRing = document.getElementById('setupRing');
   const pillRing = document.getElementById('pillRing');
@@ -645,6 +647,10 @@ body.is-break .target-fill { background: var(--break); }
     e.stopPropagation();
     api.sendCommand('skip');
   });
+  pillDistraction.addEventListener('click', (e) => {
+    e.stopPropagation();
+    api.op('logDistraction').then(refreshAll);
+  });
   pillClose.addEventListener('click', (e) => {
     e.stopPropagation();
     api.sendCommand('stop');
@@ -700,6 +706,12 @@ body.is-break .target-fill { background: var(--break); }
     const remain = state.remainingSeconds || 0;
     pillTimer.textContent = formatTime(remain);
     pillPlay.textContent = state.isRunning ? '⏸' : '▶';
+    // Distraction logging: the 😤 pill lives on focus only, count shown live
+    const dcount = state.distractions || 0;
+    if (pillDistraction) {
+      pillDistraction.style.display = (!isBreak && !state.isStopwatch) ? '' : 'none';
+      pillDistraction.textContent = dcount > 0 ? ('\uD83D\uDE24' + dcount) : '\uD83D\uDE24';
+    }
     pillRing.style.strokeDashoffset = String(PILL_C * (1 - (remain / total)));
 
     // Subtle pulse on the pill timer each second tick
@@ -846,7 +858,7 @@ body.is-break .target-fill { background: var(--break); }
       row.className = 'ses-row';
       row.innerHTML =
         '<span class="ses-emoji">' + emoji + '</span>' +
-        '<div class="ses-main"><div class="ses-title">' + (s.note ? mins + ' min \u00B7 ' + esc(s.note) : mins + ' min') + '</div>' +
+        '<div class="ses-main"><div class="ses-title">' + (s.note ? mins + ' min \u00B7 ' + esc(s.note) : mins + ' min') + (s.distractions > 0 ? ' \u00B7 ' + s.distractions + ' distraction' + (s.distractions > 1 ? 's' : '') : '') + '</div>' +
         '<div class="ses-sub">' + whenTxt + '</div></div>' +
         '<span class="ses-status ' + esc(s.status) + '">' + esc(s.status) + '</span>' +
         '<button class="ses-x" data-act="edit" title="Edit">\u270E</button>' +
