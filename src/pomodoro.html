@@ -842,6 +842,45 @@ body.is-break .target-fill { background: var(--break); }
     renderPrompt(s.awaiting);
   }
 
+  function modeInfo(mode) {
+    if (mode === 'stopwatch') return { icon: '\u23F1', name: 'Stopwatch' };
+    if (mode === 'break') return { icon: '\u2615', name: 'Break' };
+    if (mode === 'manual') return { icon: '\u270E', name: 'Manual' };
+    return { icon: '\uD83C\uDF45', name: 'Focus' };
+  }
+  // Print/PDF sheet: full session history in a clean table (Electron parity with the web app)
+  function openPrintSheet() {
+    api.sessions(100000).then(function (all) {
+      var rows = (all || []).slice().sort(function (a, b) { return b.startedAt - a.startedAt; });
+      var focusMs = 0, focusDone = 0;
+      rows.forEach(function (sv) {
+        if (sv.mode === 'focus' && sv.status === 'complete') { focusDone++; focusMs += sv.elapsedMs || 0; }
+      });
+      var full = function (ts) {
+        var d2 = new Date(ts);
+        return d2.toLocaleDateString() + ' ' + String(d2.getHours()).padStart(2, '0') + ':' + String(d2.getMinutes()).padStart(2, '0');
+      };
+      var html = '<!doctype html><html><head><meta charset="utf-8"><title>Smart Timer \u2014 session history</title>' +
+        '<style>body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:24px}h1{font-size:20px;margin:0 0 4px}' +
+        'p.sub{color:#555;font-size:12px;margin:0 0 16px}table{border-collapse:collapse;width:100%;font-size:12px}' +
+        'th,td{border:1px solid #ccc;padding:5px 7px;text-align:left}th{background:#f2f2f2}' +
+        '.printbar{margin:0 0 14px}.printbar button{font-size:14px;padding:8px 14px}@media print{.printbar{display:none}}</style></head><body>' +
+        '<div class="printbar"><button onclick="window.print()">\uD83D\uDDA8 Print / Save as PDF</button></div>' +
+        '<h1>\uD83C\uDF45 Smart Timer \u2014 session history</h1>' +
+        '<p class="sub">Generated ' + esc(full(Date.now())) + ' \u00b7 ' + rows.length + ' sessions \u00b7 ' + focusDone + ' completed focus \u00b7 ' + esc(fmtHM(Math.round(focusMs / 60000))) + ' focus time</p>' +
+        '<table><thead><tr><th>Mode</th><th>Started</th><th>Duration</th><th>Status</th><th>Note</th></tr></thead><tbody>';
+      rows.forEach(function (sv) {
+        var info = modeInfo(sv.mode);
+        html += '<tr><td>' + esc((info.icon + ' ' + info.name).trim()) + '</td><td>' + esc(full(sv.startedAt)) + '</td><td>' +
+          esc(fmtHM(Math.max(1, Math.round((sv.elapsedMs || 0) / 60000)))) + '</td><td>' + esc(sv.status) + '</td><td>' + esc(sv.note || '') + '</td></tr>';
+      });
+      html += '</tbody></table></body></html>';
+      var w = window.open('', '_blank');
+      if (!w) { taskNote = 'Popup blocked \u2014 allow popups to print'; return; }
+      w.document.write(html);
+      w.document.close();
+    });
+  }
   function renderHistory() {
     const panel = expPanels.history;
     if (!sessionsList.length) {
@@ -880,6 +919,15 @@ body.is-break .target-fill { background: var(--break); }
       });
       panel.appendChild(row);
     });
+    const pr = document.createElement('div');
+    pr.style.marginTop = '8px';
+    const pb = document.createElement('button');
+    pb.className = 'exp-btn';
+    pb.style.width = '100%';
+    pb.textContent = '\uD83D\uDDA8 Print / PDF';
+    pb.addEventListener('click', function (e) { e.stopPropagation(); openPrintSheet(); });
+    pr.appendChild(pb);
+    panel.appendChild(pr);
   }
   function renderEditRow(s, row) {
     const mins = Math.max(1, Math.round(s.elapsedMs / 60000));
