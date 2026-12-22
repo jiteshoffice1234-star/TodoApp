@@ -508,6 +508,12 @@ body.is-break .target-fill { background: var(--break); }
         <input id="profFocus" type="number" min="1" max="480" placeholder="50" title="Focus minutes">
         <button class="exp-btn" id="profAdd">Add</button>
       </div>
+      <div class="prof-head">Presets</div>
+      <div id="presetChips" class="chips"></div>
+      <div class="manual-row">
+        <input id="presetName" placeholder="Name (e.g. Deep 50/10)" maxlength="24">
+        <button class="exp-btn" id="presetSave" title="Save the active profile's focus + short break as a preset">Save current</button>
+      </div>
       <div class="prof-head">Shortcuts</div>
       <div id="keysList"></div>
       <div class="empty-note">Click a key, then press the new one. Escape keeps it.</div>
@@ -751,7 +757,11 @@ body.is-break .target-fill { background: var(--break); }
   const keysStyle = document.createElement('style');
   keysStyle.textContent = '.key-row{display:flex;justify-content:space-between;align-items:center;padding:3px 12px;font-size:11px;color:var(--text)}'
     + '.key-btn{min-width:64px;padding:2px 8px;font-size:11px;border-radius:8px}'
-    + '.key-btn.capturing{border-color:#e5484d;color:#e5484d}';
+    + '.key-btn.capturing{border-color:#e5484d;color:#e5484d}'
+;
+  keysStyle.textContent += '.chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px}'
+    + '.preset-chip{min-width:52px;padding:2px 8px;font-size:11px;border-radius:8px}'
+    + '.preset-x{padding:2px 7px;font-size:11px;border-radius:8px}';
   document.head.appendChild(keysStyle);
 
   // Keyboard: arrows adjust minutes while setup is visible
@@ -1230,6 +1240,49 @@ body.is-break .target-fill { background: var(--break); }
     });
   }
 
+  const DEFAULT_PRESET_IDS = { preset_classic: 1, preset_deep: 1, preset_sprint: 1 };
+  function renderPresets() {
+    const box = document.getElementById('presetChips');
+    if (!box) return;
+    box.innerHTML = '';
+    const prof = activeProfile();
+    const list = (fullState && fullState.presets) || [];
+    list.forEach(function (p) {
+      const chip = document.createElement('button');
+      chip.className = 'exp-btn preset-chip';
+      chip.textContent = p.focusMinutes + '/' + p.breakMinutes;
+      chip.title = p.name;
+      chip.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (!prof) return;
+        eop('updateProfile', [prof.id, { focusMinutes: p.focusMinutes, shortBreakMinutes: p.breakMinutes }]).then(refreshAll);
+      });
+      box.appendChild(chip);
+      if (!DEFAULT_PRESET_IDS[p.id]) {
+        const x = document.createElement('button');
+        x.className = 'exp-btn preset-x';
+        x.textContent = '×';
+        x.title = 'Delete preset ' + (p.name || '');
+        x.addEventListener('click', function (e) {
+          e.stopPropagation();
+          eop('deletePreset', [p.id]).then(refreshAll);
+        });
+        box.appendChild(x);
+      }
+    });
+    const saveBtn = document.getElementById('presetSave');
+    if (saveBtn && !saveBtn._wired) {
+      saveBtn._wired = true;
+      saveBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        const nameEl = document.getElementById('presetName');
+        if (!prof) return;
+        eop('savePreset', [{ name: nameEl.value.trim() || undefined, focusMinutes: prof.focusMinutes, breakMinutes: prof.shortBreakMinutes }])
+          .then(function () { nameEl.value = ''; return refreshAll(); });
+      });
+    }
+  }
+
   function loadTodos() {
     return api.todos ? api.todos().then(function (x) { todoList = x || []; return x; }).catch(function () { return []; })
       : Promise.resolve([]);
@@ -1291,7 +1344,7 @@ body.is-break .target-fill { background: var(--break); }
   refreshAll = function () {
     loadTodos().then(function () {
       if (expanded && expPanels.tasks.classList.contains('active')) renderTasks();
-      if (expanded && expPanels.settings && expPanels.settings.classList.contains('active')) renderShortcuts();
+      if (expanded && expPanels.settings && expPanels.settings.classList.contains('active')) { renderShortcuts(); renderPresets(); }
       if (fullState) renderFull();
     });
     _refreshAllBase();
