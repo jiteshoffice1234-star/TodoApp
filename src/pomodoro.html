@@ -508,6 +508,9 @@ body.is-break .target-fill { background: var(--break); }
         <input id="profFocus" type="number" min="1" max="480" placeholder="50" title="Focus minutes">
         <button class="exp-btn" id="profAdd">Add</button>
       </div>
+      <div class="prof-head">Shortcuts</div>
+      <div id="keysList"></div>
+      <div class="empty-note">Click a key, then press the new one. Escape keeps it.</div>
     </div>
   </div>
 
@@ -745,6 +748,11 @@ body.is-break .target-fill { background: var(--break); }
   const pulseStyle = document.createElement('style');
   pulseStyle.textContent = '.pill-info #pillTimer.pulse { animation: pillTick 0.22s ease; }';
   document.head.appendChild(pulseStyle);
+  const keysStyle = document.createElement('style');
+  keysStyle.textContent = '.key-row{display:flex;justify-content:space-between;align-items:center;padding:3px 12px;font-size:11px;color:var(--text)}'
+    + '.key-btn{min-width:64px;padding:2px 8px;font-size:11px;border-radius:8px}'
+    + '.key-btn.capturing{border-color:#e5484d;color:#e5484d}';
+  document.head.appendChild(keysStyle);
 
   // Keyboard: arrows adjust minutes while setup is visible
   document.addEventListener('keydown', (e) => {
@@ -1186,6 +1194,42 @@ body.is-break .target-fill { background: var(--break); }
   let taskNote = '';
   let shortcuts = { startPause: 'Space', reset: 'r', skip: 's', finish: 'f', distraction: 'd', plus: '+', minus: '-', newEntry: 'n', escape: 'Escape' };
 
+  // Shortcut bindings follow the engine's customizable map (fullState.shortcuts),
+  // so rebinds made here persist in the engine's data file across restarts.
+  let captureAction = null;
+  const KEY_LABELS = { startPause: 'Play / pause', reset: 'Reset', skip: 'Skip', finish: 'Finish',
+    distraction: 'Log distraction', plus: '+5 min', minus: '-5 min', newEntry: 'New entry', escape: 'Close panel' };
+  function curShortcuts() {
+    return (fullState && fullState.shortcuts) ? Object.assign({}, shortcuts, fullState.shortcuts) : shortcuts;
+  }
+  function displayKey(v) {
+    const k = String(v == null ? '' : v);
+    return k.toLowerCase() === 'space' ? 'Space' : (k ? k.charAt(0).toUpperCase() + k.slice(1) : '—');
+  }
+  function renderShortcuts() {
+    const list = document.getElementById('keysList');
+    if (!list) return;
+    list.innerHTML = '';
+    const cur = curShortcuts();
+    Object.keys(KEY_LABELS).forEach(function (action) {
+      const row = document.createElement('div');
+      row.className = 'key-row';
+      const lbl = document.createElement('span');
+      lbl.className = 'key-lbl';
+      lbl.textContent = KEY_LABELS[action];
+      const btn = document.createElement('button');
+      btn.className = 'exp-btn key-btn' + (captureAction === action ? ' capturing' : '');
+      btn.textContent = captureAction === action ? 'press a key…' : displayKey(cur[action]);
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        captureAction = action;
+        renderShortcuts();
+      });
+      row.appendChild(lbl); row.appendChild(btn);
+      list.appendChild(row);
+    });
+  }
+
   function loadTodos() {
     return api.todos ? api.todos().then(function (x) { todoList = x || []; return x; }).catch(function () { return []; })
       : Promise.resolve([]);
@@ -1247,6 +1291,7 @@ body.is-break .target-fill { background: var(--break); }
   refreshAll = function () {
     loadTodos().then(function () {
       if (expanded && expPanels.tasks.classList.contains('active')) renderTasks();
+      if (expanded && expPanels.settings && expPanels.settings.classList.contains('active')) renderShortcuts();
       if (fullState) renderFull();
     });
     _refreshAllBase();
@@ -1254,10 +1299,23 @@ body.is-break .target-fill { background: var(--break); }
 
   function keyLabel(e) { return e.key === ' ' ? 'space' : String(e.key).toLowerCase(); }
   function keyMatches(action, e) {
-    const want = String(shortcuts[action] || '').toLowerCase();
+    const want = String(curShortcuts()[action] || '').toLowerCase();
     return !!want && keyLabel(e) === want;
   }
   document.addEventListener('keydown', function (e) {
+    if (captureAction) {
+      e.preventDefault();
+      if (e.key === 'Escape') { captureAction = null; renderShortcuts(); return; } // keep current key
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // wait for the bare key
+      const val = keyLabel(e);
+      shortcuts[captureAction] = val;
+      const patch = {}; patch[captureAction] = val;
+      eop('setShortcuts', [patch]).catch(function () {});
+      captureAction = null;
+      renderShortcuts();
+      refreshAll();
+      return;
+    }
     const tag = e.target && e.target.tagName;
     if (tag && /^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return; // disabled while typing
     if (e.ctrlKey || e.metaKey || e.altKey) return;
