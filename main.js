@@ -5,13 +5,27 @@ const fs = require('fs');
 const DATA_DIR = app.getPath('userData');
 const DATA_FILE = path.join(DATA_DIR, 'todos.json');
 
+// In-memory cache validated by the data file's mtime. loadData() used to
+// read + JSON.parse the whole todos.json on EVERY access (every getSetting,
+// saveSetting and timer-storage read — several times a second while the
+// timer ticks), which is a standing hiccup on weaker PCs. Now unchanged
+// files are served from memory; an external edit changes the mtime and
+// forces a reload. Callers that mutate the returned object always follow
+// with saveData(), which refreshes the cache.
+let _dataCache = null;
+let _dataCacheMtimeMs = -1;
 function loadData() {
   try {
-    if (fs.existsSync(DATA_FILE)) {
-      return JSON.parse(fs.readFileSync(DATA_FILE, 'utf-8'));
-    }
+    const st = fs.statSync(DATA_FILE);
+    if (_dataCache && st.mtimeMs === _dataCacheMtimeMs) return _dataCache;
+    const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf-8'));
+    _dataCache = parsed;
+    _dataCacheMtimeMs = st.mtimeMs;
+    return parsed;
   } catch (e) {
-    console.error('Error loading data:', e);
+    if (e && e.code !== 'ENOENT') console.error('Error loading data:', e);
+    _dataCache = null;
+    _dataCacheMtimeMs = -1;
   }
   return { todos: [], tags: [], nextTodoId: 1, nextTagId: 1, deletedTodos: [], settings: {} };
 }
@@ -27,6 +41,8 @@ function saveData(data) {
       try { if (fs.existsSync(DATA_FILE)) fs.copyFileSync(DATA_FILE, path.join(DATA_DIR, 'todos.backup.json')); } catch (e2) {}
     }
     fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
+    _dataCache = data;
+    try { _dataCacheMtimeMs = fs.statSync(DATA_FILE).mtimeMs; } catch (e3) { _dataCacheMtimeMs = -1; }
   } catch (e) {
     console.error('Error saving data:', e);
   }
@@ -119,15 +135,17 @@ let _lastPomoPayload = null;
 function sendPomodoroState() {
   // Push state only when something actually changed, so a running timer
   // costs one small IPC per second and an idle one costs nothing.
-  const payload = JSON.stringify(legacyPomoState());
+  const state = legacyPomoState();
+  const payload = JSON.stringify(state);
   if (payload === _lastPomoPayload) return;
   _lastPomoPayload = payload;
   if (pomodoroWindow && !pomodoroWindow.isDestroyed()) {
-    try { pomodoroWindow.webContents.send('pomodoro:set-state', legacyPomoState()); } catch(e) {}
+    try { pomodoroWindow.webContents.send('pomodoro:set-state', state); } catch(e) {}
   }
-  // Also sync to main window
+  // Also sync to main window, including whether the floating window really
+  // exists — the renderer used this `active` flag to keep its button honest.
   if (mainWindow && !mainWindow.isDestroyed()) {
-    try { mainWindow.webContents.send('pomodoro:sync', legacyPomoState()); } catch(e) {}
+    try { mainWindow.webContents.send('pomodoro:sync', Object.assign({}, state, { active: !!(pomodoroWindow && !pomodoroWindow.isDestroyed()) })); } catch(e) {}
   }
 }
 
@@ -160,12 +178,16 @@ function clampToWorkArea(win) {
 
 function trackFloatingWindow(win, settingsKey) {
   let persistTimer = null;
+  let lastSavedPos = null;
   win.on('moved', () => {
     clearTimeout(persistTimer);
     persistTimer = setTimeout(() => {
       if (!win || win.isDestroyed()) return;
       const pos = clampToWorkArea(win);
-      if (pos) { try { saveSetting(settingsKey, pos); } catch (e) {} }
+      if (pos && (pos[0] !== (lastSavedPos && lastSavedPos[0]) || pos[1] !== (lastSavedPos && lastSavedPos[1]))) {
+        lastSavedPos = pos;
+        try { saveSetting(settingsKey, pos); } catch (e) {}
+      }
     }, 350);
   });
   win.on('restore', () => clampToWorkArea(win));
@@ -175,6 +197,7 @@ function openPipWindow() {
   if (pipWindow && !pipWindow.isDestroyed()) { pipWindow.focus(); return true; }
   pipWindow = new BrowserWindow({
     width: 500, height: 44, minWidth: 150, minHeight: 30, resizable: true, frame: false, alwaysOnTop: true,
+    show: false,
     skipTaskbar: true, backgroundColor: '#1a1a1a',
     webPreferences: {
       preload: path.join(__dirname, 'pip_preload.js'),
@@ -184,6 +207,10 @@ function openPipWindow() {
   });
   pipWindow.loadFile(path.join(__dirname, 'src', 'pip.html'));
   pipWindow.setAlwaysOnTop(true, 'screen-saver');
+  // Show only once painted (no blank flash), and re-assert always-on-top on
+  // every show so the ticker can't end up buried behind other windows.
+  pipWindow.once('ready-to-show', () => { if (pipWindow && !pipWindow.isDestroyed()) pipWindow.show(); });
+  pipWindow.on('show', () => { try { pipWindow.setAlwaysOnTop(true, 'screen-saver'); } catch (e) {} });
 
   // Restore the last position, then make sure the ticker is fully on screen.
   const savedPipPos = getSetting('pipPos');
@@ -204,6 +231,10 @@ function openPipWindow() {
   // Clean up pip state once page is ready; send any cached content
   pipWindow.on('closed', () => {
     pipWindow = null;
+    // Reset the loading-queue state, or the next PiP window inherits a stale
+    // "handler attached" flag and queued content is never flushed.
+    pipPendingMessages = [];
+    pipLoadHandlerAttached = false;
     saveSetting('pipActive', false);
     // Notify main window so it knows PiP closed
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -420,7 +451,7 @@ function openPomodoroWindow() {
   if (pomodoroWindow && !pomodoroWindow.isDestroyed()) { pomodoroWindow.focus(); return true; }
   pomodoroWindow = new BrowserWindow({
     width: 320, height: 320, minWidth: 280, minHeight: 280,
-    resizable: false, frame: false, alwaysOnTop: true,
+    resizable: false, frame: false, alwaysOnTop: true, show: false,
     skipTaskbar: true, backgroundColor: '#00000000', transparent: true,
     webPreferences: {
       preload: path.join(__dirname, 'pomodoro_preload.js'),
@@ -430,6 +461,8 @@ function openPomodoroWindow() {
   });
   pomodoroWindow.loadFile(path.join(__dirname, 'src', 'pomodoro.html'));
   pomodoroWindow.setAlwaysOnTop(true, 'screen-saver');
+  pomodoroWindow.once('ready-to-show', () => { if (pomodoroWindow && !pomodoroWindow.isDestroyed()) pomodoroWindow.show(); });
+  pomodoroWindow.on('show', () => { try { pomodoroWindow.setAlwaysOnTop(true, 'screen-saver'); } catch (e) {} });
 
   // Restore the last position, then make sure the pill is fully on screen.
   const savedPomoPos = getSetting('pomodoroPos');
@@ -510,7 +543,7 @@ ipcMain.handle('pomodoro:get-settings', () => {
 ipcMain.handle('pomodoro:export-csv', async () => {
   try {
     const sessions = timerEngine.getSessions();
-    const csv = timerLegacyAdapter.buildSessionsCsv(sessions);
+    const csv = timerAdapter.buildSessionsCsv(sessions);
     const win = pomodoroWindow && !pomodoroWindow.isDestroyed() ? pomodoroWindow : null;
     const res = await dialog.showSaveDialog(win, {
       title: 'Export timer sessions to CSV',
@@ -585,11 +618,12 @@ ipcMain.handle('pomodoro:op', (_, op, args) => {
   sendPomodoroState();
   return res === undefined ? true : res;
 });
-// Always-on-top only while the floating window is in compact mode.
+// Keep always-on-top in BOTH modes. Releasing it in expanded mode made the
+// panel sink behind every other window the user clicked — it read as
+// "the Pomodoro disappeared by itself".
 ipcMain.handle('pomodoro:set-mode', (_, mode) => {
-  const compact = mode !== 'expanded';
   if (pomodoroWindow && !pomodoroWindow.isDestroyed()) {
-    try { pomodoroWindow.setAlwaysOnTop(compact, 'screen-saver'); } catch (e) {}
+    try { pomodoroWindow.setAlwaysOnTop(true, 'screen-saver'); } catch (e) {}
   }
   return true;
 });
