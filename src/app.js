@@ -80,7 +80,7 @@ async function init() {
   const tickerWindow = document.querySelector('.ticker-window');
   if (tickerWindow) {
     tickerWindow.addEventListener('mouseenter', () => { _tickerPaused = true; });
-    tickerWindow.addEventListener('mouseleave', () => { _tickerPaused = false; });
+    tickerWindow.addEventListener('mouseleave', () => { _tickerPaused = false; startTickerLoop(); });
   }
 
   // The ticker sizes its copies and speed from the viewport at render time,
@@ -92,6 +92,7 @@ async function init() {
     if (_tickerResizeTimer) clearTimeout(_tickerResizeTimer);
     _tickerResizeTimer = setTimeout(renderTicker, 200);
   });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) startTickerLoop(); });
 
 }
 
@@ -261,7 +262,7 @@ let _tickerRafId = null;
 let _tickerPos = 0;
 let _tickerContentWidth = 0;
 let _tickerSpeed = 0; // px per frame, recalculated on every content update
-let _tickerPaused = false;
+let _tickerPaused = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 const PIP_PRIORITY_ICONS = { high: '🔴', medium: '🟠', low: '🟢' };
 
@@ -365,9 +366,15 @@ async function restorePomodoroState() {
   await new Promise(r => setTimeout(r, 400));
   const state = await window.api.getPomodoroState();
   if (state && state.active) {
-    pomodoroActive = true;
-    const btn = document.getElementById('pomoFloatBtn');
-    if (btn) { btn.textContent = '🔴'; btn.title = 'Close Floating Pomodoro'; }
+    // Actually (re)open the floating window — only flipping the local flag
+    // left the button showing "open" while no window existed (and vice
+    // versa). openPomodoro is idempotent in main if it is already open.
+    const ok = await window.api.openPomodoro().catch(() => false);
+    if (ok) {
+      pomodoroActive = true;
+      const btn = document.getElementById('pomoFloatBtn');
+      if (btn) { btn.textContent = '🔴'; btn.title = 'Close Floating Pomodoro'; }
+    }
   }
 }
 
@@ -384,6 +391,45 @@ window._syncPomodoroState = function(state) {
   }
 };
 
+// Delta-time ticker loop. It STOPS (does not reschedule) while paused, the
+// window is hidden, or content is empty. The old loop rescheduled every
+// frame forever, keeping the compositor busy at 60fps even when the ticker
+// was paused or covered — a standing background lag. startTickerLoop()
+// restarts it on mouseleave / visibilitychange / new content. DOM is
+// written only once at least 1px has accumulated, not every frame.
+let _tickerLastTs = 0;
+let _tickerCarry = 0;
+let _lastTickerHtml = null;
+
+function startTickerLoop() {
+  if (_tickerRafId) return;
+  _tickerLastTs = 0;
+  _tickerCarry = 0;
+  _tickerRafId = requestAnimationFrame(tickerFrame);
+}
+
+function tickerFrame(ts) {
+  if (_tickerPaused || document.hidden || _tickerContentWidth <= 0) {
+    _tickerRafId = null;
+    _tickerLastTs = 0;
+    _tickerCarry = 0;
+    return;
+  }
+  if (_tickerLastTs) {
+    const dt = Math.min(100, ts - _tickerLastTs) / 16.6667;
+    _tickerCarry += _tickerSpeed * dt;
+    if (_tickerCarry >= 1) {
+      _tickerPos -= _tickerCarry;
+      _tickerCarry = 0;
+      if (Math.abs(_tickerPos) >= _tickerContentWidth) _tickerPos += _tickerContentWidth;
+      const ticker = document.getElementById('todoTicker');
+      if (ticker) ticker.style.transform = 'translate3d(' + _tickerPos + 'px, 0, 0)';
+    }
+  }
+  _tickerLastTs = ts;
+  _tickerRafId = requestAnimationFrame(tickerFrame);
+}
+
 function renderTicker() {
   const html = getTickerHTML();
   const ticker = document.getElementById('todoTicker');
@@ -396,42 +442,35 @@ function renderTicker() {
     : 0;
 
   if (html && html.trim()) {
-    // Duplicate the single copy enough times to fill at least 2x the viewport
-    // for a seamless loop regardless of item count.
-    ticker.innerHTML = html;
-    const singleW = ticker.scrollWidth || 1;
-    const viewW = (ticker.parentElement && ticker.parentElement.clientWidth) || 400;
-    const copies = Math.max(2, Math.ceil((viewW * 2) / singleW));
-    if (copies > 1) ticker.innerHTML = html.repeat(copies);
+    // Unchanged content: keep the existing DOM/train (no innerHTML rebuild,
+    // no scrollWidth layout pass) — renderAll() calls this on every change.
+    if (html !== _lastTickerHtml || _tickerContentWidth <= 0) {
+      // Duplicate the single copy enough times to fill at least 2x the viewport
+      // for a seamless loop regardless of item count. Capped: a short title on
+      // a wide window otherwise repeats dozens of times for no benefit.
+      ticker.innerHTML = html;
+      const singleW = ticker.scrollWidth || 1;
+      const viewW = (ticker.parentElement && ticker.parentElement.clientWidth) || 400;
+      const copies = Math.min(6, Math.max(2, Math.ceil((viewW * 2) / singleW)));
+      if (copies > 1) ticker.innerHTML = html.repeat(copies);
 
-    _tickerContentWidth = singleW;
-    _tickerPos = -(ratio * _tickerContentWidth);
-    if (Math.abs(_tickerPos) >= _tickerContentWidth) _tickerPos = 0;
-    ticker.style.transform = 'translate3d(' + _tickerPos + 'px, 0, 0)';
+      _tickerContentWidth = singleW;
+      _tickerPos = -(ratio * _tickerContentWidth);
+      if (Math.abs(_tickerPos) >= _tickerContentWidth) _tickerPos = 0;
+      ticker.style.transform = 'translate3d(' + _tickerPos + 'px, 0, 0)';
 
-    // Speed for ~25s full cycle at 60fps
-    _tickerSpeed = Math.max(0.3, Math.min(3.0, _tickerContentWidth / (25 * 60)));
-    // Persistent loop — always reschedules itself, never freezes on content updates.
-    _tickerRafId = _tickerRafId || requestAnimationFrame(function tickerLoop() {
-      let moved = false;
-      if (!_tickerPaused && _tickerContentWidth > 0) {
-        _tickerPos -= _tickerSpeed;
-        if (Math.abs(_tickerPos) >= _tickerContentWidth) {
-          _tickerPos += _tickerContentWidth; // seamless wrap, same as PiP
-        }
-        moved = true;
-      }
-      // Only touch the DOM when the strip actually moved: rewriting the
-      // transform every frame on a paused ticker keeps the compositor busy.
-      if (moved) ticker.style.transform = 'translate3d(' + _tickerPos + 'px, 0, 0)';
-      _tickerRafId = requestAnimationFrame(tickerLoop);
-    });
+      // Speed for ~25s full cycle at 60fps
+      _tickerSpeed = Math.max(0.3, Math.min(3.0, _tickerContentWidth / (25 * 60)));
+      _lastTickerHtml = html;
+    }
+    startTickerLoop();
   } else {
     // Empty state — show static fallback, stop RAF loop
     ticker.innerHTML = '<span class="ticker-item">✅ All caught up — no pending tasks!</span>';
     ticker.style.transform = 'translateX(0)';
     _tickerPos = 0;
     _tickerContentWidth = 0;
+    _lastTickerHtml = null;
     if (_tickerRafId) {
       cancelAnimationFrame(_tickerRafId);
       _tickerRafId = null;

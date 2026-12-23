@@ -1501,8 +1501,11 @@ if(KIND==="pip"){
   });
   setupClose.addEventListener('click', function (e) { e.stopPropagation(); api.closePomodoro(); });
   document.addEventListener('contextmenu', function (e) {
+    // Right-click no longer closes the pill (accidental right-clicks read
+    // as "it disappeared"). Close via the ✕ buttons; closing the window
+    // never stops the timer.
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     e.preventDefault();
-    api.closePomodoro();   // closing the window never stops the timer
   });
 
   // Keyboard shortcuts from the engine's customizable map. Never fire while

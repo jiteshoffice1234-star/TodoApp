@@ -666,13 +666,12 @@ body.is-break .target-fill { background: var(--break); }
     api.closePomodoro();
   });
 
-  // Right-click closes
+  // Right-click no longer closes the pill: accidental right-clicks were a
+  // common way it "disappeared by itself". Close via the ✕ buttons instead.
+  // (In text fields, leave the native menu alone for paste.)
   document.addEventListener('contextmenu', (e) => {
-    // Right-click still closes the window, but not from a text field,
-    // where right-click paste is expected behaviour.
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     e.preventDefault();
-    api.closePomodoro();
   });
 
   // ---- State updates from main ----
@@ -818,7 +817,13 @@ body.is-break .target-fill { background: var(--break); }
     if (type === 'missed') return [['focus', 'Start focus'], ['break', 'Take a break'], ['dismiss', 'Dismiss']];
     return [];
   }
+  let _lastAwaitingKey = '__init__';
   function renderPrompt(aw) {
+    // Rebuilding the prompt buttons on every 1s poll caused flicker and CPU
+    // churn in the expanded panel. Only rebuild when the prompt changes.
+    const key = aw ? aw.type : '';
+    if (key === _lastAwaitingKey) return;
+    _lastAwaitingKey = key;
     expPrompt.innerHTML = '';
     if (!aw) { expPrompt.classList.remove('on'); return; }
     const q = document.createElement('div');
@@ -838,6 +843,7 @@ body.is-break .target-fill { background: var(--break); }
   }
 
   function pollOnce() {
+    if (document.hidden) return Promise.resolve(null); // no need to poll a covered/hidden window every second
     if (!api.fullState) return Promise.resolve(null);
     return api.fullState().then(function (s) {
       if (s) { fullState = s; renderFull(); }
@@ -850,11 +856,13 @@ body.is-break .target-fill { background: var(--break); }
     document.body.classList.toggle('is-break', isBreak);
     const defMin = s.config && s.config.focusMinutes ? s.config.focusMinutes : 50;
     const sec = s.mode === 'stopwatch' ? Math.floor(s.elapsedMs / 1000) : Math.ceil((s.mode ? s.remainingMs : defMin * 60000) / 1000);
-    expTime.textContent = formatTime(sec);
-    expLabel.textContent = s.awaiting ? 'Waiting for you'
+    const timeTxt = formatTime(sec);
+    if (expTime.textContent !== timeTxt) expTime.textContent = timeTxt;
+    const labelTxt = s.awaiting ? 'Waiting for you'
       : s.mode === 'stopwatch' ? 'Stopwatch'
       : isBreak ? (s.kind === 'long' ? 'Long break' : 'Break')
       : s.mode ? 'Focus' : 'Idle';
+    if (expLabel.textContent !== labelTxt) expLabel.textContent = labelTxt;
     expPlayBtn.textContent = '\u23F8';
     if (s.running) expPlayBtn.textContent = '\u23F8'; else expPlayBtn.textContent = '\u25B6';
     renderPrompt(s.awaiting);
@@ -1112,6 +1120,11 @@ body.is-break .target-fill { background: var(--break); }
     if (s && s.mode) { pillView.classList.add('active'); applySize(210, 52, false); }
     else { setupView.classList.remove('hidden'); applySize(320, 462, false); }
   }
+
+  window.addEventListener('beforeunload', function () {
+    if (expPoll) { clearInterval(expPoll); expPoll = null; }
+    if (_pulseTimer) clearTimeout(_pulseTimer);
+  });
 
   expPlayBtn.addEventListener('click', function (e) {
     e.stopPropagation();

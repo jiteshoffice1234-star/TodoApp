@@ -148,7 +148,8 @@ header h1 {
 .ticker-window {
   width: 100%; background-color: var(--ticker-bg);
   overflow: hidden; padding: 8px 0;
-  will-change: transform;
+  /* no will-change here: this container never transforms (the train does).
+     Promoting it only parked an extra compositor layer for nothing. */
   transition: background 0.4s var(--ease-smooth);
   border-bottom: 1px solid rgba(255,255,255,0.05);
 }

@@ -69,7 +69,7 @@ body.theme-neobrutalism #closeBtn:hover { color: #ff4444; }
   <div id="pipViewport">
     <div id="pipContent"></div>
   </div>
-  <button id="closeBtn" title="Close (right-click anywhere)">✕</button>
+  <button id="closeBtn" title="Close ticker">✕</button>
 <script>
 (function() {
   const viewport = document.getElementById('pipViewport');
@@ -95,19 +95,33 @@ body.theme-neobrutalism #closeBtn:hover { color: #ff4444; }
     return Math.max(0.3, Math.min(2.5, width / (30 * 60)));
   }
 
-  // Persistent loop — never bails permanently.
-  function tick() {
+  // Delta-time loop that STOPS (does not reschedule) while paused or the
+  // window is hidden. The old loop rescheduled itself every frame forever,
+  // keeping the compositor busy at 60fps even when nothing was moving —
+  // a standing background lag on weaker PCs. startLoop() restarts it on
+  // mouseleave / visibilitychange / new content.
+  let _lastTs = 0;
+  let _carry = 0;
+  function tick(ts) {
+    if (_paused || document.hidden || _oneCopyWidth <= 0) { _rafId = null; _lastTs = 0; _carry = 0; return; }
+    if (_lastTs) {
+      const dt = Math.min(100, ts - _lastTs) / 16.6667; // elapsed time in 60fps frames
+      _carry += _scrollSpeed * dt;
+      if (_carry >= 1) {
+        _scrollPos -= _carry;
+        _carry = 0;
+        // Seamless loop: wrap by one copy width, not reset to 0.
+        if (Math.abs(_scrollPos) >= _oneCopyWidth) _scrollPos += _oneCopyWidth;
+        pipEl.style.transform = 'translate3d(' + _scrollPos + 'px, 0, 0)';
+      }
+    }
+    _lastTs = ts;
     _rafId = requestAnimationFrame(tick);
-    if (_paused || _oneCopyWidth <= 0) return;
-    _scrollPos -= _scrollSpeed;
-    // Seamless loop: wrap by one copy width, not reset to 0, so the
-    // duplicated train gives an unbroken scroll.
-    if (Math.abs(_scrollPos) >= _oneCopyWidth) _scrollPos += _oneCopyWidth;
-    pipEl.style.transform = 'translate3d(' + _scrollPos + 'px, 0, 0)';
   }
 
   function startLoop() {
     if (_rafId) return; // already running
+    _lastTs = 0; _carry = 0;
     _rafId = requestAnimationFrame(tick);
   }
 
@@ -122,7 +136,7 @@ body.theme-neobrutalism #closeBtn:hover { color: #ff4444; }
     pipEl.innerHTML = singleHtml;
     const singleW = pipEl.scrollWidth || 1;
     const viewW = viewport.clientWidth || window.innerWidth || 400;
-    const copies = Math.max(2, Math.ceil((viewW * 2) / singleW));
+    const copies = Math.min(6, Math.max(2, Math.ceil((viewW * 2) / singleW)));
     if (copies > 1) pipEl.innerHTML = singleHtml.repeat(copies);
     return singleW;
   }
@@ -135,26 +149,23 @@ body.theme-neobrutalism #closeBtn:hover { color: #ff4444; }
       ? Math.min(0.99, Math.abs(_scrollPos) / _oneCopyWidth)
       : 0;
 
-    if (window._pipFadeTimer) { clearTimeout(window._pipFadeTimer); window._pipFadeTimer = null; }
+    // Render IMMEDIATELY. The old fade (opacity 0, swap after 200ms) left
+    // the ticker invisible whenever updates arrived faster than the fade
+    // timer fired — it read as "the ticker disappears by itself".
+    const hasItems = !!(html && html.trim());
+    const single = hasItems
+      ? html
+      : '<span class="ticker-item">✅ All caught up — no pending tasks!</span>';
 
-    pipEl.style.opacity = '0';
-    window._pipFadeTimer = setTimeout(() => {
-      const hasItems = !!(html && html.trim());
-      const single = hasItems
-        ? html
-        : '<span class="ticker-item">✅ All caught up — no pending tasks!</span>';
+    _oneCopyWidth = renderCopies(single);
+    _scrollSpeed = calcSpeed(_oneCopyWidth);
 
-      _oneCopyWidth = renderCopies(single);
-      _scrollSpeed = calcSpeed(_oneCopyWidth);
+    _scrollPos = -(ratio * _oneCopyWidth);
+    if (Math.abs(_scrollPos) >= _oneCopyWidth) _scrollPos = 0;
+    pipEl.style.transform = 'translate3d(' + _scrollPos + 'px, 0, 0)';
 
-      _scrollPos = -(ratio * _oneCopyWidth);
-      if (Math.abs(_scrollPos) >= _oneCopyWidth) _scrollPos = 0;
-      pipEl.style.transform = 'translate3d(' + _scrollPos + 'px, 0, 0)';
-
-      window._pipFadeTimer = null;
-      pipEl.style.opacity = _paused ? '0.85' : '1';
-      startLoop();
-    }, 200);
+    pipEl.style.opacity = _paused ? '0.85' : '1';
+    startLoop();
   }
 
   // Handle content updates from the main process.
@@ -186,15 +197,16 @@ body.theme-neobrutalism #closeBtn:hover { color: #ff4444; }
   // Close button click
   closeBtn.addEventListener('click', () => api.closePip());
 
-  // Right-click anywhere closes
+  // Right-click no longer closes the ticker: accidental right-clicks were
+  // a common way it "disappeared by itself". Close via the ✕ button.
   document.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    api.closePip();
   });
 
   // Hover pause + dim (dim in JS so it doesn't override the fade transition)
   document.body.addEventListener('mouseenter', () => { _paused = true; pipEl.style.opacity = '0.85'; });
-  document.body.addEventListener('mouseleave', () => { _paused = false; pipEl.style.opacity = '1'; });
+  document.body.addEventListener('mouseleave', () => { _paused = false; pipEl.style.opacity = '1'; startLoop(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) startLoop(); });
 
   // Re-fill the train when the window is resized so the seamless wrap never
   // shows a blank gap, preserving the current scroll ratio.
@@ -214,7 +226,6 @@ body.theme-neobrutalism #closeBtn:hover { color: #ff4444; }
   // Clean up on unload
   window.addEventListener('beforeunload', () => {
     stopLoop();
-    if (window._pipFadeTimer) clearTimeout(window._pipFadeTimer);
   });
 })();
 </script></body>
