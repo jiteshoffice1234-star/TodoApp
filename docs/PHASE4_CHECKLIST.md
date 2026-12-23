@@ -65,7 +65,8 @@ only, P = pending live check, N = cannot run in this environment (state why).
 40. Electron: engine in main process, JSON persistence, compact-mode always-on-top. Code-level + E only; GUI runtime N (no display server in this environment)
     Flutter: provider on the shared engine, SQLite v4->v5 migration preserving pomodoro_sessions. A + E (sqlite migration validated; no dart/flutter toolchain here, runtime N; Android overlay N)
 
-## Honest gaps (as of Dec 20, 2026)
+## Honest gaps (as of Dec 23, 2026)
 - Electron GUI runtime never exercised (no display server here). Code + unit tests only.
 - Flutter/Android runtime never exercised (no toolchain/emulator here). Analyze clean, engine port byte-identical to JS, migration validated in sqlite.
-- Print/PDF sheet, auto-cycle-off flow: pending live checks.
+- Print/PDF sheet: live-verified Dec 23, 2026 (opens a clean session-table window: 28 sessions, correct columns).
+- Auto-cycle-off flow: live-verified Dec 23, 2026 (toggle off, 1m focus ran to complete, no break auto-started, app returned to idle with the session dot filled; toggle restored after).
