@@ -1071,6 +1071,24 @@ if(KIND==="pip"){
     }
     return out;
   }
+  function dayStrip(perDay) {
+    var cells = '', days = [], max = 1, i;
+    var now = new Date();
+    for (i = 6; i >= 0; i--) {
+      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      var key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      days.push({ lbl: 'SMTWTFS'[d.getDay()], mins: Math.round(perDay[key] || 0) });
+    }
+    for (i = 0; i < days.length; i++) if (days[i].mins > max) max = days[i].mins;
+    for (i = 0; i < days.length; i++) {
+      var dy = days[i];
+      var pct = Math.round(dy.mins / max * 100);
+      cells += '<div class="hour-bar' + (dy.mins ? ' filled' : '') + '" title="' + dy.lbl + ' \u00B7 ' + fmtHM(dy.mins) + '">' +
+        '<div class="hour-fill" style="height:' + pct + '%"></div>' +
+        '<span class="hour-lbl">' + dy.lbl + '</span></div>';
+    }
+    return '<div class="hour-strip">' + cells + '</div>';
+  }
   function renderStats() {
     /* Ask the engine for its full stats (streak, month, hourly spread, task
        distribution). Falls back to the old summary if the parent cannot
@@ -1097,6 +1115,7 @@ if(KIND==="pip"){
           statCell((c.skipped || 0) + ' \u293C \u00B7 ' + (c.manual || 0) + ' \u270D', 'skipped / manual') +
           '</div>' +
           '<div class="stat-sub">focus by hour today</div>' + hourStrip(s.byHour || []) +
+          '<div class="stat-sub">focus last 7 days</div>' + dayStrip(s.perDay || {}) +
           '<div class="stat-sub">where the time went</div>' + todoDist(s.byTodo || [], titles);
       });
     });
