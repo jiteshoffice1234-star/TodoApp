@@ -1013,6 +1013,7 @@ body.is-break .target-fill { background: var(--break); }
       '<div class="stat-sub">Focus last 7 days</div>' + dayStrip(statsData.perDay || {}) +
       '<div class="stat-sub">Focus last 30 days</div>' + monthStrip(statsData.perDay || {}) +
       '<div class="stat-sub">Focus heatmap (12 weeks)</div>' + heatStrip(statsData.perDay || {}) +
+      '<div class="stat-sub">Focus by weekday (last 4 weeks)</div>' + weekStrip(statsData.perDay || {}) +
       '<div class="stat-sub">Where the time went</div>' + todoDist(statsData.byTodo || []);
   }
 
@@ -1102,6 +1103,29 @@ body.is-break .target-fill { background: var(--break); }
         '<div class="hour-fill" style="height:' + pct + '%"></div>' +
         '<span class="hour-lbl">' + d.lbl + '</span></div>';
     }).join('');
+    return '<div class="hour-strip">' + cells + '</div>';
+  }
+
+  function weekStrip(perDay) {
+    /* Focus by weekday over the last 28 days (4 weeks): which days of the
+       week carry the most focus. Same bar styling as the 7-day strip. */
+    var cells = '', totals = {}, max = 1, i;
+    var now = new Date();
+    var names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    for (i = 27; i >= 0; i--) {
+      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      var key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      var wd = d.getDay();
+      totals[wd] = (totals[wd] || 0) + Math.round(perDay[key] || 0);
+    }
+    for (i = 0; i < 7; i++) if ((totals[i] || 0) > max) max = totals[i];
+    for (i = 0; i < 7; i++) {
+      var mins = totals[i] || 0;
+      var pct = Math.round(mins / max * 100);
+      cells += '<div class="hour-bar' + (mins ? ' filled' : '') + '" title="' + names[i] + ' \u00B7 ' + fmtHM(mins) + ' over 4 weeks">' +
+        '<div class="hour-fill" style="height:' + pct + '%"></div>' +
+        '<span class="hour-lbl">' + 'SMTWTFS'[i] + '</span></div>';
+    }
     return '<div class="hour-strip">' + cells + '</div>';
   }
 
