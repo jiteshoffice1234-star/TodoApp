@@ -367,6 +367,15 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
 .hour-fill { background: var(--focus); border-radius: 2px 2px 0 0; min-height: 1px; }
 .hour-bar:not(.filled) .hour-fill { background: var(--chip); }
 .hour-lbl { font-size: 8px; opacity: .55; text-align: center; }
+  .heat-grid { display: grid; grid-template-rows: repeat(7, 12px); grid-auto-flow: column; grid-auto-columns: 12px; gap: 2px; }
+  .heat-cell { width: 12px; height: 12px; border-radius: 3px; background: var(--chip); }
+  .heat-cell.filled { background: var(--focus); }
+  .heat-cell.l1 { opacity: .35; }
+  .heat-cell.l2 { opacity: .55; }
+  .heat-cell.l3 { opacity: .78; }
+  .heat-cell.l4 { opacity: 1; }
+  .heat-labels { display: grid; grid-auto-flow: column; grid-auto-columns: 14px; gap: 2px; margin-top: 3px; }
+  .heat-lbl { font-size: 8px; color: var(--muted); white-space: nowrap; }
 .todo-dist { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
 .td-name { flex: 1; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td-bar { width: 70px; height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; flex-shrink: 0; }
@@ -1111,6 +1120,39 @@ if(KIND==="pip"){
     return '<div class="hour-strip month-strip">' + cells + '</div>';
   }
 
+  // 12-week focus heatmap: one column per calendar week (Sunday-start), one
+  // row per weekday, intensity from the day's focus minutes vs the max day.
+  function heatStrip(perDay) {
+    var now = new Date();
+    var end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - (end.getDay() + 11 * 7));
+    var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var days = [], max = 1, i;
+    for (i = 0; i < 84; i++) {
+      var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      var key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      var mins = Math.round(perDay[key] || 0);
+      if (mins > max) max = mins;
+      days.push({ d: d, mins: mins });
+    }
+    var cells = days.map(function (x) {
+      var lvl = 0;
+      if (x.mins > 0) { var r = x.mins / max; lvl = r > 0.75 ? 4 : r > 0.5 ? 3 : r > 0.25 ? 2 : 1; }
+      var lbl = DOW[x.d.getDay()] + ' ' + MONTHS[x.d.getMonth()] + ' ' + x.d.getDate();
+      return '<div class="heat-cell' + (x.mins ? ' filled' : '') + (lvl ? ' l' + lvl : '') + '" title="' + lbl + ' \u00B7 ' + fmtHM(x.mins) + '"></div>';
+    }).join('');
+    var labels = '';
+    var prevMonth = -1;
+    for (var w = 0; w < 12; w++) {
+      var wd = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7);
+      var txt = wd.getMonth() !== prevMonth ? MONTHS[wd.getMonth()] : '';
+      prevMonth = wd.getMonth();
+      labels += '<div class="heat-lbl">' + txt + '</div>';
+    }
+    return '<div class="heat-grid">' + cells + '</div><div class="heat-labels">' + labels + '</div>';
+  }
+
   function renderStats() {
     /* Ask the engine for its full stats (streak, month, hourly spread, task
        distribution). Falls back to the old summary if the parent cannot
@@ -1139,6 +1181,7 @@ if(KIND==="pip"){
           '<div class="stat-sub">focus by hour today</div>' + hourStrip(s.byHour || []) +
           '<div class="stat-sub">focus last 7 days</div>' + dayStrip(s.perDay || {}) +
           '<div class="stat-sub">focus last 30 days</div>' + monthStrip(s.perDay || {}) +
+          '<div class="stat-sub">focus heatmap (12 weeks)</div>' + heatStrip(s.perDay || {}) +
           '<div class="stat-sub">where the time went</div>' + todoDist(s.byTodo || [], titles);
       });
     });
