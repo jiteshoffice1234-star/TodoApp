@@ -997,6 +997,14 @@ body.is-break .target-fill { background: var(--break); }
     const target = statsData.dailyTargetMinutes || 0;
     const pct = target ? Math.min(100, Math.round(statsData.todayMinutes / target * 100)) : 0;
     const c = statsData.counts || {};
+    var perDayData = statsData.perDay || {};
+    var pdKeys = Object.keys(perDayData);
+    var bestDayMin = 0, tot30 = 0, k;
+    for (k = 0; k < pdKeys.length; k++) {
+      var pv = Math.round(perDayData[pdKeys[k]] || 0);
+      if (pv > bestDayMin) bestDayMin = pv;
+      tot30 += pv;
+    }
     panel.innerHTML =
       '<div class="target-card"><div class="stat-num">' + fmtHM(statsData.todayMinutes) + '</div><div class="stat-cap">Today</div>' +
       '<div class="target-bar"><div class="target-fill" style="width:' + pct + '%"></div></div>' +
@@ -1008,6 +1016,8 @@ body.is-break .target-fill { background: var(--break); }
       statCard(fmtHM(Math.round((statsData.longestSessionMs || 0) / 60000)), 'Longest') +
       statCard((c.complete || 0) + ' \u2713 \u00B7 ' + (c.interrupted || 0) + ' \u23F8', 'Completed / paused') +
       statCard((c.skipped || 0) + ' \u293C \u00B7 ' + (c.manual || 0) + ' \u270D', 'Skipped / manual') +
+      statCard(fmtHM(bestDayMin), 'Best day (30d)') +
+      statCard(fmtHM(Math.round(tot30 / 30)), 'Avg / day (30d)') +
       '</div>' +
       '<div class="stat-sub">Focus by hour today</div>' + hourStrip(statsData.byHour || []) +
       '<div class="stat-sub">Focus last 7 days</div>' + dayStrip(statsData.perDay || {}) +

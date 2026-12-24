@@ -1187,6 +1187,14 @@ if(KIND==="pip"){
       window.pomodoroApi.query("sessions").then(function (r2) {
         if (r2 && r2.todoTitles) titles = r2.todoTitles;
         var c = s.counts || {};
+        var perDayData = s.perDay || {};
+        var pdKeys = Object.keys(perDayData);
+        var bestDayMin = 0, tot30 = 0, k;
+        for (k = 0; k < pdKeys.length; k++) {
+          var pv = Math.round(perDayData[pdKeys[k]] || 0);
+          if (pv > bestDayMin) bestDayMin = pv;
+          tot30 += pv;
+        }
         var target = s.dailyTargetMinutes || 0;
         var pct = target ? Math.min(100, Math.round(s.todayMinutes / target * 100)) : 0;
         statsBody.innerHTML =
@@ -1200,6 +1208,8 @@ if(KIND==="pip"){
           statCell(fmtHM(Math.round((s.longestSessionMs || 0) / 60000)), 'longest') +
           statCell((c.complete || 0) + ' \u2713 \u00B7 ' + (c.interrupted || 0) + ' \u23F8', 'done / paused') +
           statCell((c.skipped || 0) + ' \u293C \u00B7 ' + (c.manual || 0) + ' \u270D', 'skipped / manual') +
+          statCell(fmtHM(bestDayMin), 'best day (30d)') +
+          statCell(fmtHM(Math.round(tot30 / 30)), 'avg / day (30d)') +
           '</div>' +
           '<div class="stat-sub">focus by hour today</div>' + hourStrip(s.byHour || []) +
           '<div class="stat-sub">focus last 7 days</div>' + dayStrip(s.perDay || {}) +
