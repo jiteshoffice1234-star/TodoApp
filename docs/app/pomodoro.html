@@ -1201,8 +1201,13 @@ if(KIND==="pip"){
         for (i30 = 0; i30 < 24; i30++) if (h30[i30]) h30out.push({ hour: i30, minutes: h30[i30] });
         var perDayData = s.perDay || {};
         var pdKeys = Object.keys(perDayData);
+        var nowD = new Date();
+        var d0t = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate()).getTime();
+        var m0t = d0t - 29 * 86400000;
         var bestDayMin = 0, tot30 = 0, k;
         for (k = 0; k < pdKeys.length; k++) {
+          var kp = pdKeys[k].split('-');
+          if (new Date(+kp[0], +kp[1] - 1, +kp[2]).getTime() < m0t) continue;
           var pv = Math.round(perDayData[pdKeys[k]] || 0);
           if (pv > bestDayMin) bestDayMin = pv;
           tot30 += pv;
