@@ -256,7 +256,17 @@ function pomoQuery(d) {
       var titles = {};
       var todos = (ud && ud.todos) || [];
       for (var i = 0; i < todos.length; i++) if (todos[i] && todos[i].id != null) titles[todos[i].id] = todos[i].title || todos[i].text || "";
-      answer({ sessions: engine.getSessions(50), todoTitles: titles });
+      answer({ sessions: engine.getSessions(50), total: engine.getSessions().length, todoTitles: titles });
+    });
+  } else if (d.q === "allSessions") {
+    // Full history, newest first: backs CSV export, the print sheet and the
+    // history tab's "show older" paging. The capped 50-row "sessions" query
+    // stays for the default view.
+    getData().then(function (ud) {
+      var titles = {};
+      var todos = (ud && ud.todos) || [];
+      for (var i = 0; i < todos.length; i++) if (todos[i] && todos[i].id != null) titles[todos[i].id] = todos[i].title || todos[i].text || "";
+      answer({ sessions: engine.getSessions(), todoTitles: titles });
     });
   } else if (d.q === "todos") {
     getData().then(function (ud) {

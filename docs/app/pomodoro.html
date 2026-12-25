@@ -1185,7 +1185,7 @@ if(KIND==="pip"){
       if (!res || !res.stats) { legacyStats(); return; }
       var s = res.stats;
       var titles = s.todoTitles || {};
-      window.pomodoroApi.query("sessions").then(function (r2) {
+      window.pomodoroApi.query("allSessions").then(function (r2) {
         if (r2 && r2.todoTitles) titles = r2.todoTitles;
         var c = s.counts || {};
         var h30 = {}, h30out = [], i30, x30, hh30;
@@ -1438,7 +1438,7 @@ if(KIND==="pip"){
   var manualAdd = document.getElementById('manualAdd');
   var exportCsvBtn = document.getElementById('exportCsvBtn');
   exportCsvBtn.addEventListener('click', function () {
-    window.pomodoroApi.query('sessions').then(function (d) {
+    window.pomodoroApi.query('allSessions').then(function (d) {
       var csv = buildSessionsCsv((d && d.sessions) || []);
       var blob = new Blob([csv], { type: 'text/csv' });
       var a = document.createElement('a');
@@ -1453,7 +1453,7 @@ if(KIND==="pip"){
   });
   var printSheetBtn = document.getElementById('printSheetBtn');
   printSheetBtn.addEventListener('click', function () {
-    window.pomodoroApi.query('sessions').then(function (d) {
+    window.pomodoroApi.query('allSessions').then(function (d) {
       var sessions = (d && d.sessions) || [];
       var rows = sessions.slice().sort(function (a, b) { return b.startedAt - a.startedAt; });
       var focusMs = 0, focusDone = 0;
@@ -1485,6 +1485,7 @@ if(KIND==="pip"){
     });
   });
   var lastHistoryData = null, historyTimer = null, editingId = null;
+  var historyShown = 50; // grows by PAGE as the user asks for older rows
   var MODE_INFO = {
     focus: { icon: '🍅', name: 'Focus' },
     break: { icon: '☕', name: 'Break' },
@@ -1532,7 +1533,8 @@ if(KIND==="pip"){
   function renderHistory(data) {
     if (!data) return;
     historyList.innerHTML = '';
-    var sessions = (data.sessions || []).slice().sort(function (a, b) { return (b.startedAt || 0) - (a.startedAt || 0); });
+    var all = (data.sessions || []).slice().sort(function (a, b) { return (b.startedAt || 0) - (a.startedAt || 0); });
+    var sessions = all.slice(0, historyShown);
     var titles = data.todoTitles || {};
     if (!sessions.length) {
       historyList.innerHTML = '<div class="h-empty">No sessions yet. Start a focus or add a manual entry below.</div>';
@@ -1590,11 +1592,22 @@ if(KIND==="pip"){
       }
       historyList.appendChild(row);
     });
+    if (all.length > sessions.length) {
+      var older = document.createElement('div');
+      older.className = 'h-empty';
+      older.style.cursor = 'pointer';
+      older.textContent = '\u2193 show older (' + (all.length - sessions.length) + ' more)';
+      older.addEventListener('click', function () {
+        historyShown += 50;
+        renderHistory(lastHistoryData);
+      });
+      historyList.appendChild(older);
+    }
   }
   function refreshHistory(delay) {
     clearTimeout(historyTimer);
     historyTimer = setTimeout(function () {
-      window.pomodoroApi.query('sessions').then(function (d) { lastHistoryData = d; renderHistory(d); });
+      window.pomodoroApi.query('allSessions').then(function (d) { lastHistoryData = d; renderHistory(d); });
     }, delay || 0);
   }
   function showHistory() {
