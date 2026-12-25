@@ -1049,7 +1049,8 @@ if(KIND==="pip"){
   function statCell(num, cap) {
     return '<div class="stat-cell"><div class="stat-num">' + num + '</div><div class="stat-label">' + cap + '</div></div>';
   }
-  function hourStrip(byHour) {
+  function hourStrip(byHour, suffix) {
+    suffix = suffix || '';
     var max = 1, i;
     for (i = 0; i < byHour.length; i++) if (byHour[i].minutes > max) max = byHour[i].minutes;
     var cells = '';
@@ -1057,7 +1058,7 @@ if(KIND==="pip"){
       var mins = 0;
       for (i = 0; i < byHour.length; i++) if (byHour[i].hour === h) { mins = byHour[i].minutes; break; }
       var pct = Math.round(mins / max * 100);
-      cells += '<div class="hour-bar' + (mins ? ' filled' : '') + '" title="' + h + ':00 \u00B7 ' + mins + ' min">' +
+      cells += '<div class="hour-bar' + (mins ? ' filled' : '') + '" title="' + h + ':00 \u00B7 ' + mins + ' min' + suffix + '">' +
         '<div class="hour-fill" style="height:' + pct + '%"></div>' +
         '<span class="hour-lbl">' + (h % 6 === 0 ? h : '') + '</span></div>';
     }
@@ -1187,6 +1188,17 @@ if(KIND==="pip"){
       window.pomodoroApi.query("sessions").then(function (r2) {
         if (r2 && r2.todoTitles) titles = r2.todoTitles;
         var c = s.counts || {};
+        var h30 = {}, h30out = [], i30, x30, hh30;
+        var cut30 = Date.now() - 30 * 86400000;
+        var sList = (r2 && r2.sessions) || [];
+        for (i30 = 0; i30 < sList.length; i30++) {
+          x30 = sList[i30];
+          if (x30.mode !== 'focus' || x30.status !== 'complete') continue;
+          if (x30.startedAt < cut30) continue;
+          hh30 = new Date(x30.startedAt).getHours();
+          h30[hh30] = (h30[hh30] || 0) + Math.round((x30.elapsedMs || 0) / 60000);
+        }
+        for (i30 = 0; i30 < 24; i30++) if (h30[i30]) h30out.push({ hour: i30, minutes: h30[i30] });
         var perDayData = s.perDay || {};
         var pdKeys = Object.keys(perDayData);
         var bestDayMin = 0, tot30 = 0, k;
@@ -1212,6 +1224,7 @@ if(KIND==="pip"){
           statCell(fmtHM(Math.round(tot30 / 30)), 'avg / day (30d)') +
           '</div>' +
           '<div class="stat-sub">focus by hour today</div>' + hourStrip(s.byHour || []) +
+          '<div class="stat-sub">focus by hour (last 30 days)</div>' + hourStrip(h30out, ' over 30 days') +
           '<div class="stat-sub">focus last 7 days</div>' + dayStrip(s.perDay || {}) +
           '<div class="stat-sub">focus last 30 days</div>' + monthStrip(s.perDay || {}) +
           '<div class="stat-sub">focus heatmap (12 weeks)</div>' + heatStrip(s.perDay || {}) +

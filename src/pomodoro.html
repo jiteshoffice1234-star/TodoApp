@@ -807,6 +807,7 @@ body.is-break .target-fill { background: var(--break); }
   let fullState = null;
   let statsData = null;
   let sessionsList = [];
+  let hour30Data = null;
   let savedExpandedSize = null;
 
   function eop(name, args) {
@@ -1020,6 +1021,7 @@ body.is-break .target-fill { background: var(--break); }
       statCard(fmtHM(Math.round(tot30 / 30)), 'Avg / day (30d)') +
       '</div>' +
       '<div class="stat-sub">Focus by hour today</div>' + hourStrip(statsData.byHour || []) +
+      (hour30Data ? '<div class="stat-sub">Focus by hour (last 30 days)</div>' + hourStrip(hour30Data, ' over 30 days') : '') +
       '<div class="stat-sub">Focus last 7 days</div>' + dayStrip(statsData.perDay || {}) +
       '<div class="stat-sub">Focus last 30 days</div>' + monthStrip(statsData.perDay || {}) +
       '<div class="stat-sub">Focus heatmap (12 weeks)</div>' + heatStrip(statsData.perDay || {}) +
@@ -1085,14 +1087,15 @@ body.is-break .target-fill { background: var(--break); }
       } else { refreshAll(); }
     });
   }
-  function hourStrip(byHour) {
+  function hourStrip(byHour, suffix) {
+    suffix = suffix || '';
     const max = Math.max.apply(null, byHour.map(function (h) { return h.minutes; }).concat([1]));
     let cells = '';
     for (let h = 0; h < 24; h++) {
       const rec = byHour.find(function (x) { return x.hour === h; });
       const mins = rec ? rec.minutes : 0;
       const pct = Math.round(mins / max * 100);
-      cells += '<div class="hour-bar' + (mins ? ' filled' : '') + '" title="' + h + ':00 \u00B7 ' + mins + ' min">' +
+      cells += '<div class="hour-bar' + (mins ? ' filled' : '') + '" title="' + h + ':00 \u00B7 ' + mins + ' min' + suffix + '">' +
         '<div class="hour-fill" style="height:' + pct + '%"></div>' +
         '<span class="hour-lbl">' + (h % 6 === 0 ? h : '') + '</span></div>';
     }
@@ -1206,10 +1209,25 @@ body.is-break .target-fill { background: var(--break); }
     }).join('');
   }
 
+  function aggHour30(list) {
+    const h = {};
+    const cut = Date.now() - 30 * 86400000;
+    (list || []).forEach(function (x) {
+      if (x.mode !== 'focus' || x.status !== 'complete') return;
+      if (x.startedAt < cut) return;
+      const hh = new Date(x.startedAt).getHours();
+      h[hh] = (h[hh] || 0) + Math.round((x.elapsedMs || 0) / 60000);
+    });
+    const out = [];
+    for (let i = 0; i < 24; i++) if (h[i]) out.push({ hour: i, minutes: h[i] });
+    return out;
+  }
+
   function refreshAll() {
     const p = pollOnce();
     if (api.stats) api.stats().then(function (x) { statsData = x; if (expanded) renderStats(); });
     if (api.sessions) api.sessions(40).then(function (x) { sessionsList = x || []; if (expanded) renderHistory(); });
+    if (api.sessions) api.sessions(100000).then(function (all) { hour30Data = aggHour30(all || []); if (expanded && statsData) renderStats(); });
     loadTodos();
     p.then(function () { if (expanded) { fillSettings(); renderProfiles(); } });
   }
