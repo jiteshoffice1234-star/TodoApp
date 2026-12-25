@@ -518,6 +518,11 @@ if(KIND==="pip"){
   }
 
   function localQuery(q){
+    if(q==="allSessions"){
+      var dAll=lsGet("todoapp-timer-v1"), udAll=lsGet("todoapp-web-data"), titlesAll={}, todosAll=(udAll&&udAll.todos)||[];
+      for(var ia=0;ia<todosAll.length;ia++) if(todosAll[ia]&&todosAll[ia].id!=null) titlesAll[todosAll[ia].id]=todosAll[ia].title||todosAll[ia].text||"";
+      return {sessions:(dAll&&dAll.sessions)||[], todoTitles:titlesAll};
+    }
     if(q==="sessions"){
       var d=lsGet("todoapp-timer-v1"), ud=lsGet("todoapp-web-data"), titles={}, todos=(ud&&ud.todos)||[];
       for(var i=0;i<todos.length;i++) if(todos[i]&&todos[i].id!=null) titles[todos[i].id]=todos[i].title||todos[i].text||"";
