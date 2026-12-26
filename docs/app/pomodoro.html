@@ -87,15 +87,6 @@ body.theme-liquid-glass {
 }
 #setupView.hidden { display: none; }
 
-/* overlay views (history/stats/settings/keys) fill the viewport edge to
-   edge; on a wide desktop window that stretches them across the whole
-   screen while the timer card stays a centered 320px panel. Cap them to
-   the card's width and center them to match. */
-#historyView, #statsView, #settingsView, #keysView {
-  left: 50%; right: auto;
-  width: min(320px, 100vw);
-  transform: translateX(-50%);
-}
 
 .setup-close {
   position: absolute; top: 14px; right: 14px; width: 30px; height: 30px;
@@ -334,7 +325,11 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
 
 /* ---- history view ---- */
 #historyView {
-  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  /* wide-view fix: these overlays fill the viewport edge to edge; on a
+     wide desktop window that stretches them across the whole screen while
+     the timer card stays a centered 320px panel. Cap and center them. */
+  position: absolute; top: 0; bottom: 0;
+  left: 50%; right: auto; width: min(320px, 100vw); transform: translateX(-50%);
   background: var(--card); padding: 16px 16px 14px;
   display: flex; flex-direction: column; text-align: center; z-index: 5;
   box-sizing: border-box;
@@ -342,8 +337,12 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
 #historyView.hidden { display: none; }
 
 #statsView {
+  /* wide-view fix: these overlays fill the viewport edge to edge; on a
+     wide desktop window that stretches them across the whole screen while
+     the timer card stays a centered 320px panel. Cap and center them. */
   position: absolute;
   inset: 0;
+  left: 50%; right: auto; width: min(320px, 100vw); transform: translateX(-50%);
   left: 50%; right: auto;
   width: min(320px, 100vw);
   transform: translateX(-50%);
@@ -365,7 +364,11 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
 .set-row input { width: 72px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--chip); color: var(--text); font: inherit; text-align: right; }
 .set-note { text-align: center; font-size: 11px; color: var(--muted); min-height: 14px; margin-top: 6px; }
 #settingsView, #keysView {
-  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  /* wide-view fix: these overlays fill the viewport edge to edge; on a
+     wide desktop window that stretches them across the whole screen while
+     the timer card stays a centered 320px panel. Cap and center them. */
+  position: absolute; top: 0; bottom: 0;
+  left: 50%; right: auto; width: min(320px, 100vw); transform: translateX(-50%);
   background: var(--card); padding: 14px 0 14px;
   z-index: 6; overflow-y: auto; box-sizing: border-box;
 }
