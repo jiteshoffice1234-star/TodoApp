@@ -197,6 +197,8 @@ function runPomoOp(cmd) {
     case "setShortcuts": engine.setShortcuts(cmd.patch || {}); break;
     case "updateProfile": engine.updateProfile(cmd.id || engine.getState().activeProfileId, cmd.patch || {}); break;
     case "confirmProfile": engine.confirmProfileSwitch(cmd.ok); break;
+    case "profile:add": engine.addProfile(cmd.profile || {}); break;
+    case "profile:activate": engine.setActiveProfile(cmd.id); break;
     case "session:update": engine.updateSession(cmd.id, cmd.patch || {}); break;
     case "session:delete": engine.deleteSession(cmd.id); break;
     case "manual:add": engine.addManualEntry({ minutes: cmd.minutes, note: cmd.note, todoId: cmd.todoId }); break;

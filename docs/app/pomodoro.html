@@ -363,7 +363,7 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
 .set-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--text); margin-bottom: 9px; }
 .set-row input { width: 72px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--chip); color: var(--text); font: inherit; text-align: right; }
 .set-note { text-align: center; font-size: 11px; color: var(--muted); min-height: 14px; margin-top: 6px; }
-#settingsView, #keysView {
+#settingsView, #keysView, #profilesView {
   /* wide-view fix: these overlays fill the viewport edge to edge; on a
      wide desktop window that stretches them across the whole screen while
      the timer card stays a centered 320px panel. Cap and center them. */
@@ -372,12 +372,21 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
   background: var(--card); padding: 14px 0 14px;
   z-index: 6; overflow-y: auto; box-sizing: border-box;
 }
-#settingsView.hidden, #keysView.hidden { display: none; }
+#settingsView.hidden, #keysView.hidden, #profilesView.hidden { display: none; }
 .keys-open { display: block; width: 100%; margin-top: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--chip); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
 .keys-body { padding: 0 20px; }
 .keys-row { display: flex; justify-content: space-between; align-items: center; margin: 5px 0; }
 .keys-label { font-size: 12px; color: var(--text); }
 .keys-btn { min-width: 70px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--chip); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.prof-row { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; background: var(--chip); }
+.prof-head { display: flex; align-items: center; gap: 8px; }
+.prof-name { flex: 1; font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prof-badge { font-size: 9px; text-transform: uppercase; letter-spacing: .5px; color: var(--focus); border: 1px solid var(--focus); border-radius: 999px; padding: 1px 7px; flex-shrink: 0; }
+.prof-sub { font-size: 10px; color: var(--muted); margin-top: 3px; }
+.prof-actions { display: flex; gap: 6px; margin-top: 7px; }
+.prof-btn { flex: 1; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--chip); color: var(--text); font: inherit; font-size: 11px; cursor: pointer; }
+.prof-btn.primary { background: var(--focus); border-color: var(--focus); color: #fff; }
+.prof-fields { margin-top: 8px; }
 .keys-btn.capturing { border-color: var(--focus, #d33); color: var(--focus, #d33); }
 .keys-reset { display: block; width: 100%; margin-top: 8px; padding: 7px; border: 1px solid var(--border); border-radius: 10px; background: var(--chip); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
 .task-row { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 2px 0 10px; }
@@ -467,7 +476,7 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
    stroke-dashoffset transition (no new loops). No auto-expand behaviour is
    added here — manual expand only, exactly as before. */
 body.theme-liquid-glass #setupView, body.theme-liquid-glass #pillView, body.theme-liquid-glass #expandedView,
-body.theme-liquid-glass #historyView, body.theme-liquid-glass #statsView, body.theme-liquid-glass #settingsView, body.theme-liquid-glass #keysView {
+body.theme-liquid-glass #historyView, body.theme-liquid-glass #statsView, body.theme-liquid-glass #settingsView, body.theme-liquid-glass #keysView, body.theme-liquid-glass #profilesView {
   background:
     linear-gradient(135deg, rgba(255,255,255,0.30), rgba(255,255,255,0.10) 30%, rgba(255,255,255,0) 58%),
     linear-gradient(165deg, rgba(255,255,255,0.17), rgba(255,255,255,0.10) 48%, rgba(255,255,255,0.04));
@@ -489,7 +498,7 @@ body.theme-liquid-glass .exp-tab, body.theme-liquid-glass .ring-arrows, body.the
 body.theme-liquid-glass .exp-panel .ses-row { background: rgba(255,255,255,0.08); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
 @media (prefers-reduced-transparency: reduce) {
   body.theme-liquid-glass #setupView, body.theme-liquid-glass #pillView, body.theme-liquid-glass #expandedView,
-  body.theme-liquid-glass #historyView, body.theme-liquid-glass #statsView, body.theme-liquid-glass #settingsView, body.theme-liquid-glass #keysView { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(13,22,40,0.96); }
+  body.theme-liquid-glass #historyView, body.theme-liquid-glass #statsView, body.theme-liquid-glass #settingsView, body.theme-liquid-glass #keysView, body.theme-liquid-glass #profilesView { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(13,22,40,0.96); }
 }
 @media (prefers-reduced-motion: reduce) {
   body.theme-liquid-glass .ring-fill { transition: none; }
@@ -661,6 +670,7 @@ if(KIND==="pip"){
     <button class="start-btn ghost" id="historyBtn">🕘 History</button>
     <button class="start-btn ghost" id="statsBtn">📊 Stats</button>
     <button class="start-btn ghost" id="settingsBtn">⚙️ Settings</button>
+    <button class="start-btn ghost" id="profilesBtn">👥 Profiles</button>
   </div>
 
   <!-- STATS VIEW -->
@@ -684,6 +694,13 @@ if(KIND==="pip"){
       <div class="set-note" id="setNote"></div>
       <button class="keys-open" id="keysOpen">Keyboard shortcuts</button>
     </div>
+  </div>
+
+  <!-- PROFILES VIEW -->
+  <div id="profilesView" class="hidden">
+    <div class="setup-close" id="profilesClose" title="Back">←</div>
+    <div class="setup-header"><span class="mode-icon">👥</span> Profiles</div>
+    <div class="settings-body" id="profilesBody"></div>
   </div>
 
   <!-- KEYS VIEW -->
@@ -863,6 +880,9 @@ if(KIND==="pip"){
       case 'resolve': engine.resolveAwaiting(c.choice); break;
       case 'config': engine.setConfig(c.patch || {}); break;
       case 'updateProfile': engine.updateProfile(c.id || engine.getState().activeProfileId, c.patch || {}); break;
+      case 'profile:add': engine.addProfile(c.profile || {}); break;
+      case 'profile:activate': engine.setActiveProfile(c.id); break;
+      case 'confirmProfile': engine.confirmProfileSwitch(!!c.ok); break;
       case 'manual:add': engine.addManualEntry({ minutes: c.minutes, note: c.note || null }); break;
       case 'session:update': engine.updateSession(c.id, c.patch || {}); break;
       case 'session:delete': engine.deleteSession(c.id); break;
@@ -1034,6 +1054,18 @@ if(KIND==="pip"){
   cmdBus.onState(function (s) {
     if (!s) return;
     st = s;
+
+    if (profilesView && !profilesView.classList.contains('hidden')) renderProfiles();
+    if (s.pendingProfileSwitch && profConfirmAsked !== s.pendingProfileSwitch) {
+      profConfirmAsked = s.pendingProfileSwitch;
+      confirmAction = function () { cmdBus.send({ op: 'confirmProfile', ok: true }); };
+      setPrompt('Switch profiles?', 'The current session is recorded as interrupted, then the other profile takes over.', [
+        { label: 'Switch', primary: true, run: function () { var f = confirmAction; confirmAction = null; hidePrompt(); if (f) f(); } },
+        { label: 'Cancel', run: function () { confirmAction = null; hidePrompt(); cmdBus.send({ op: 'confirmProfile', ok: false }); } }
+      ]);
+    } else if (!s.pendingProfileSwitch && profConfirmAsked) {
+      profConfirmAsked = null;
+    }
 
     if (s.awaiting) {
       var p = awaitingPrompt(s.awaiting);
@@ -1438,6 +1470,114 @@ if(KIND==="pip"){
   settingsBtn.addEventListener('click', showSettings);
   settingsClose.addEventListener('click', function () {
     settingsView.classList.add('hidden');
+    setupView.classList.remove('hidden');
+  });
+
+  var profilesBtn = document.getElementById('profilesBtn');
+  var profilesView = document.getElementById('profilesView');
+  var profilesClose = document.getElementById('profilesClose');
+  var profilesBody = document.getElementById('profilesBody');
+  var profEditId = null;
+  var profConfirmAsked = null;
+  function profEsc(x) {
+    return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function profSummary(p) {
+    return p.focusMinutes + '/' + p.shortBreakMinutes + '/' + p.longBreakMinutes + ' min \u00b7 long every ' +
+      p.longBreakEvery + ' \u00b7 ' + (p.dailyTargetMinutes ? p.dailyTargetMinutes + ' min target' : 'no target') +
+      ' \u00b7 ' + (p.autoCycle ? 'auto-cycle' : 'manual');
+  }
+  function profField(label, val, key, min, max) {
+    return '<label class="set-row">' + label +
+      ' <input type="number" data-prof="' + key + '" min="' + min + '" max="' + max + '" value="' + val + '"></label>';
+  }
+  function renderProfiles() {
+    if (!st) return;
+    var list = st.profiles || [];
+    var act = st.activeProfileId;
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (profEditId === p.id) {
+        html += '<div class="prof-row"><label class="set-row">Name ' +
+          '<input type="text" data-prof="name" maxlength="40" value="' + profEsc(p.name) + '" style="width:110px"></label>' +
+          profField('Focus (min)', p.focusMinutes, 'focusMinutes', 1, 480) +
+          profField('Short break (min)', p.shortBreakMinutes, 'shortBreakMinutes', 1, 240) +
+          profField('Long break (min)', p.longBreakMinutes, 'longBreakMinutes', 1, 480) +
+          profField('Long break every', p.longBreakEvery, 'longBreakEvery', 1, 24) +
+          profField('Daily target (min)', p.dailyTargetMinutes || 0, 'dailyTargetMinutes', 0, 1440) +
+          '<div class="skip-breaks"><label class="switch"><input type="checkbox" data-prof="autoCycle"' + (p.autoCycle ? ' checked' : '') + '><span class="slider"></span></label><label class="skip-label">Auto-cycle breaks</label></div>' +
+          '<div class="prof-actions"><button class="prof-btn primary" data-profact="save:' + p.id + '">Save</button>' +
+          '<button class="prof-btn" data-profact="cancel">Cancel</button></div></div>';
+      } else {
+        html += '<div class="prof-row"><div class="prof-head"><span class="prof-name">' + profEsc(p.name) + '</span>' +
+          (p.id === act ? '<span class="prof-badge">Active</span>' : '') + '</div>' +
+          '<div class="prof-sub">' + profSummary(p) + '</div>' +
+          '<div class="prof-actions">' +
+          (p.id === act ? '' : '<button class="prof-btn primary" data-profact="use:' + p.id + '">Use</button>') +
+          '<button class="prof-btn" data-profact="edit:' + p.id + '">Edit</button></div></div>';
+      }
+    }
+    html += '<button class="prof-btn" data-profact="add" style="flex:none;width:100%;margin-top:4px">\uff0b Add profile</button>';
+    profilesBody.innerHTML = html;
+  }
+  function showProfiles() {
+    profEditId = null;
+    setupView.classList.add('hidden');
+    profilesView.classList.remove('hidden');
+    renderProfiles();
+  }
+  function profInp(key, lo, hi, dflt) {
+    var el = profilesBody.querySelector('input[data-prof="' + key + '"]');
+    var v = parseInt(el && el.value, 10);
+    if (isNaN(v)) v = dflt;
+    return Math.max(lo, Math.min(hi, v));
+  }
+  profilesBody.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-profact]') : null;
+    if (!btn) return;
+    var act = btn.getAttribute('data-profact') || '';
+    if (act === 'add') {
+      cmdBus.send({ op: 'profile:add', profile: {} });
+    } else if (act === 'cancel') {
+      profEditId = null;
+      renderProfiles();
+    } else if (act.indexOf('edit:') === 0) {
+      profEditId = act.slice(5);
+      renderProfiles();
+    } else if (act.indexOf('use:') === 0) {
+      var id = act.slice(4);
+      var needConfirm = st && st.mode && (st.running || st.elapsedMs > 0);
+      if (needConfirm) {
+        showConfirm('Switch profiles?', 'The current session is recorded as interrupted, then the other profile takes over.', function () {
+          cmdBus.send({ op: 'profile:activate', id: id });
+          // The engine may hold the switch while a session exists; confirm it
+          // right away (a no-op when nothing was pending).
+          cmdBus.send({ op: 'confirmProfile', ok: true });
+        });
+      } else {
+        cmdBus.send({ op: 'profile:activate', id: id });
+      }
+    } else if (act.indexOf('save:') === 0) {
+      var id2 = act.slice(5);
+      var patch = {
+        focusMinutes: profInp('focusMinutes', 1, 480, 50),
+        shortBreakMinutes: profInp('shortBreakMinutes', 1, 240, 10),
+        longBreakMinutes: profInp('longBreakMinutes', 1, 480, 15),
+        longBreakEvery: profInp('longBreakEvery', 1, 24, 4),
+        dailyTargetMinutes: profInp('dailyTargetMinutes', 0, 1440, 0)
+      };
+      var nameEl = profilesBody.querySelector('input[data-prof="name"]');
+      var autoEl = profilesBody.querySelector('input[data-prof="autoCycle"]');
+      if (nameEl && nameEl.value.trim()) patch.name = nameEl.value.trim().slice(0, 40);
+      if (autoEl) patch.autoCycle = !!autoEl.checked;
+      cmdBus.send({ op: 'updateProfile', id: id2, patch: patch });
+      profEditId = null;
+    }
+  });
+  profilesBtn.addEventListener('click', showProfiles);
+  profilesClose.addEventListener('click', function () {
+    profilesView.classList.add('hidden');
     setupView.classList.remove('hidden');
   });
   var keysOpenBtn = document.getElementById('keysOpen');
