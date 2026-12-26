@@ -376,7 +376,10 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
   .heat-cell.l4 { opacity: 1; }
   .heat-labels { display: grid; grid-auto-flow: column; grid-auto-columns: 14px; gap: 2px; margin-top: 3px; }
   .heat-lbl { font-size: 8px; color: var(--muted); white-space: nowrap; }
-.todo-dist { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.todo-dist { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+.todo-dist:hover .td-name { text-decoration: underline; }
+.h-filter { font-size: 11.5px; background: var(--chip); border-radius: 8px; padding: 6px 8px; margin: 0 0 6px; }
+.h-filter button { font: inherit; font-size: 11px; padding: 2px 8px; margin-left: 4px; border: 1px solid var(--border); border-radius: 999px; background: var(--chip); color: var(--text); cursor: pointer; }
 .td-name { flex: 1; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td-bar { width: 70px; height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; flex-shrink: 0; }
 .td-fill { height: 100%; background: var(--focus); border-radius: 3px; }
@@ -1080,7 +1083,7 @@ if(KIND==="pip"){
       var name = (todoTitles && todoTitles[t.todoId]) || ('Task ' + t.todoId);
       if (name.length > 30) name = name.slice(0, 29) + '\u2026';
       var pct = Math.round(t.minutes / total * 100);
-      out += '<div class="todo-dist"><div class="td-name">' + esc(name) + '</div>' +
+      out += '<div class="todo-dist" data-todo-id="' + esc(t.todoId) + '" title="Show sessions for ' + esc(name) + '"><div class="td-name">' + esc(name) + '</div>' +
         '<div class="td-bar"><div class="td-fill" style="width:' + pct + '%"></div></div>' +
         '<span class="td-min">' + fmtHM(t.minutes) + '</span></div>';
     }
@@ -1240,6 +1243,14 @@ if(KIND==="pip"){
           '<div class="stat-sub">focus heatmap (12 weeks)</div>' + heatStrip(s.perDay || {}) +
           '<div class="stat-sub">focus by weekday (last 4 weeks)</div>' + weekStrip(s.perDay || {}) +
           '<div class="stat-sub">where the time went</div>' + todoDist(s.byTodo || [], titles);
+        var distRows = statsBody.querySelectorAll('.todo-dist[data-todo-id]');
+        for (var di = 0; di < distRows.length; di++) {
+          distRows[di].addEventListener('click', function () {
+            historyFilterTodoId = this.getAttribute('data-todo-id');
+            historyShown = 50;
+            showHistory();
+          });
+        }
       });
     });
   }
@@ -1491,6 +1502,7 @@ if(KIND==="pip"){
   });
   var lastHistoryData = null, historyTimer = null, editingId = null;
   var historyShown = 50; // grows by PAGE as the user asks for older rows
+  var historyFilterTodoId = null; // task filter set by clicking a row in "where the time went" (stats tab)
   var MODE_INFO = {
     focus: { icon: '🍅', name: 'Focus' },
     break: { icon: '☕', name: 'Break' },
@@ -1539,10 +1551,26 @@ if(KIND==="pip"){
     if (!data) return;
     historyList.innerHTML = '';
     var all = (data.sessions || []).slice().sort(function (a, b) { return (b.startedAt || 0) - (a.startedAt || 0); });
-    var sessions = all.slice(0, historyShown);
+    var filtered = historyFilterTodoId ? all.filter(function (s) { return String(s.todoId) === String(historyFilterTodoId); }) : all;
+    var sessions = filtered.slice(0, historyShown);
     var titles = data.todoTitles || {};
+    if (historyFilterTodoId) {
+      var chip = document.createElement('div');
+      chip.className = 'h-filter';
+      chip.innerHTML = 'Task: ' + esc(titles[historyFilterTodoId] || 'unknown task') + ' \u00B7 <button id="hFilterClear">show all</button>';
+      historyList.appendChild(chip);
+      chip.querySelector('#hFilterClear').addEventListener('click', function (e) {
+        e.stopPropagation();
+        historyFilterTodoId = null;
+        historyShown = 50;
+        renderHistory(lastHistoryData);
+      });
+    }
     if (!sessions.length) {
-      historyList.innerHTML = '<div class="h-empty">No sessions yet. Start a focus or add a manual entry below.</div>';
+      var empty = document.createElement('div');
+      empty.className = 'h-empty';
+      empty.textContent = historyFilterTodoId ? 'No sessions for this task yet.' : 'No sessions yet. Start a focus or add a manual entry below.';
+      historyList.appendChild(empty);
       return;
     }
     sessions.forEach(function (s) {
@@ -1597,11 +1625,11 @@ if(KIND==="pip"){
       }
       historyList.appendChild(row);
     });
-    if (all.length > sessions.length) {
+    if (filtered.length > sessions.length) {
       var older = document.createElement('div');
       older.className = 'h-empty';
       older.style.cursor = 'pointer';
-      older.textContent = '\u2193 show older (' + (all.length - sessions.length) + ' more)';
+      older.textContent = '\u2193 show older (' + (filtered.length - sessions.length) + ' more)';
       older.addEventListener('click', function () {
         historyShown += 50;
         renderHistory(lastHistoryData);
