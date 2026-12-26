@@ -1511,7 +1511,8 @@ if(KIND==="pip"){
     if (!profEditId || !profilesBody.firstChild) return null;
     var d = {};
     var nameEl = profilesBody.querySelector('input[data-prof="name"]');
-    d.name = nameEl ? nameEl.value : '';
+    if (!nameEl) return null; // no editor in the DOM: nothing to carry over
+    d.name = nameEl.value;
     var keys = ['focusMinutes', 'shortBreakMinutes', 'longBreakMinutes', 'longBreakEvery', 'dailyTargetMinutes'];
     for (var k = 0; k < keys.length; k++) {
       var el = profilesBody.querySelector('input[data-prof="' + keys[k] + '"]');
@@ -1523,7 +1524,7 @@ if(KIND==="pip"){
   }
   function renderProfiles(force) {
     if (!st) return;
-    if (profEditId && !profDraft) { var d0 = captureDraft(); if (d0) profDraft = d0; }
+    if (profEditId) { var d0 = captureDraft(); if (d0) profDraft = d0; }
     var sig = profilesSig();
     if (!force && sig === profSig) return;
     var list = st.profiles || [];
@@ -1620,9 +1621,10 @@ if(KIND==="pip"){
       var autoEl = profilesBody.querySelector('input[data-prof="autoCycle"]');
       if (nameEl && nameEl.value.trim()) patch.name = nameEl.value.trim().slice(0, 40);
       if (autoEl) patch.autoCycle = !!autoEl.checked;
-      cmdBus.send({ op: 'updateProfile', id: id2, patch: patch });
       profEditId = null;
       profDraft = null;
+      cmdBus.send({ op: 'updateProfile', id: id2, patch: patch });
+      renderProfiles(true);
     }
   });
   profilesBtn.addEventListener('click', showProfiles);
