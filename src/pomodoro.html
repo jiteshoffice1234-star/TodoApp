@@ -423,7 +423,10 @@ body.is-break .exp-btn.primary { background: var(--break); }
   .heat-cell.l4 { opacity: 1; }
   .heat-labels { display: grid; grid-auto-flow: column; grid-auto-columns: 14px; gap: 2px; margin-top: 3px; }
   .heat-lbl { font-size: 8px; color: var(--muted); white-space: nowrap; }
-.todo-dist { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.todo-dist { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+.todo-dist:hover .td-name { text-decoration: underline; }
+.h-filter { font-size: 11px; background: var(--chip); border-radius: 8px; padding: 5px 8px; margin: 0 0 6px; }
+.h-filter button { font: inherit; font-size: 10.5px; padding: 2px 8px; margin-left: 4px; border: 1px solid var(--border); border-radius: 999px; background: var(--chip); color: var(--text); cursor: pointer; }
 .td-name { flex: 1; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td-bar { width: 80px; height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; flex-shrink: 0; }
 .td-fill { height: 100%; background: var(--chip-active, #e50914); border-radius: 3px; }
@@ -889,11 +892,16 @@ body.is-break .target-fill { background: var(--break); }
   let fullState = null;
   let statsData = null;
   let sessionsList = [];
+  let historyFilterTodoId = null; // task filter set by clicking a row in "Where the time went"
   let hour30Data = null;
   let savedExpandedSize = null;
 
   function eop(name, args) {
     return api.op ? api.op(name, args || []) : Promise.resolve();
+  }
+  function taskNameOf(id) {
+    const t = todoList.find(function (x) { return String(x.id) === String(id); });
+    return t ? ' \u00B7 ' + esc(t.title) : '';
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1001,12 +1009,24 @@ body.is-break .target-fill { background: var(--break); }
   }
   function renderHistory() {
     const panel = expPanels.history;
-    if (!sessionsList.length) {
-      panel.innerHTML = '<div class="empty-note">No sessions yet. Start a focus or add a manual entry.</div>';
+    const all = sessionsList;
+    const list = historyFilterTodoId ? all.filter(function (s) { return String(s.todoId) === String(historyFilterTodoId); }) : all;
+    let chip = '';
+    if (historyFilterTodoId) {
+      const ft = todoList.find(function (x) { return String(x.id) === String(historyFilterTodoId); });
+      chip = '<div class="h-filter">Task: ' + esc(ft ? ft.title : 'unknown task') +
+        ' \u00B7 <button id="hFilterClear">show all</button></div>';
+    }
+    if (!list.length) {
+      panel.innerHTML = chip + '<div class="empty-note">' + (historyFilterTodoId ? 'No sessions for this task yet.' : 'No sessions yet. Start a focus or add a manual entry.') + '</div>';
+      if (historyFilterTodoId) {
+        const clearBtn = panel.querySelector('#hFilterClear');
+        if (clearBtn) clearBtn.addEventListener('click', function () { historyFilterTodoId = null; renderHistory(); });
+      }
       return;
     }
-    panel.innerHTML = '';
-    sessionsList.forEach(function (s) {
+    panel.innerHTML = chip;
+    list.forEach(function (s) {
       const emoji = s.mode === 'stopwatch' ? '\u23F1' : s.mode === 'break' ? '\u2615' : s.mode === 'manual' ? '\u270D' : '\uD83C\uDF45';
       const mins = Math.max(1, Math.round(s.elapsedMs / 60000));
       const d = new Date(s.startedAt);
@@ -1016,7 +1036,7 @@ body.is-break .target-fill { background: var(--break); }
       row.innerHTML =
         '<span class="ses-emoji">' + emoji + '</span>' +
         '<div class="ses-main"><div class="ses-title">' + (s.note ? mins + ' min \u00B7 ' + esc(s.note) : mins + ' min') + (s.distractions > 0 ? ' \u00B7 ' + s.distractions + ' distraction' + (s.distractions > 1 ? 's' : '') : '') + '</div>' +
-        '<div class="ses-sub">' + whenTxt + '</div></div>' +
+        '<div class="ses-sub">' + whenTxt + (s.todoId != null ? taskNameOf(s.todoId) : '') + '</div></div>' +
         '<span class="ses-status ' + esc(s.status) + '">' + esc(s.status) + '</span>' +
         '<button class="ses-x" data-act="edit" title="Edit">\u270E</button>' +
         '<button class="ses-x" data-act="del" title="Delete">\u2715</button>';
@@ -1290,7 +1310,7 @@ body.is-break .target-fill { background: var(--break); }
       const todo = todoList.find(function (x) { return x.id === t.todoId; });
       const name = todo ? todo.title : 'Task ' + t.todoId;
       const pct = Math.round(t.minutes / total * 100);
-      return '<div class="todo-dist"><div class="td-name">' + esc(name) + '</div>' +
+      return '<div class="todo-dist" data-todo-id="' + esc(t.todoId) + '" title="Show sessions for ' + esc(name) + '"><div class="td-name">' + esc(name) + '</div>' +
         '<div class="td-bar"><div class="td-fill" style="width:' + pct + '%"></div></div>' +
         '<span class="td-min">' + fmtHM(t.minutes) + '</span></div>';
     }).join('');
@@ -1362,6 +1382,17 @@ body.is-break .target-fill { background: var(--break); }
       Object.keys(expPanels).forEach(function (k) { expPanels[k].classList.toggle('active', k === t.dataset.tab); });
       if (t.dataset.tab !== 'settings') refreshAll();
     });
+  });
+  // Clicking a "Where the time went" row opens History filtered to that task
+  // (parity with the web standalone page), with a show-all chip to clear.
+  expPanels.stats.addEventListener('click', function (e) {
+    const row = e.target.closest('.todo-dist[data-todo-id]');
+    if (!row) return;
+    e.stopPropagation();
+    historyFilterTodoId = row.getAttribute('data-todo-id');
+    expTabs.forEach(function (x) { x.classList.toggle('active', x.dataset.tab === 'history'); });
+    Object.keys(expPanels).forEach(function (k) { expPanels[k].classList.toggle('active', k === 'history'); });
+    refreshAll();
   });
   [cfgFocus, cfgShort, cfgLong, cfgEvery, cfgTarget].forEach(function (inp) {
     inp.addEventListener('change', function () { saveConfig(); });
