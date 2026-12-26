@@ -8,7 +8,7 @@ let currentFilter = 'all';
 let editingTodoId = null;
 let selectedPriority = 'medium';
 let selectedTagColor = COLORS[0];
-let currentTheme = 'light';
+let currentTheme = 'liquid-glass';
 let activeSmartListId = null;
 
 const THEMES = [
@@ -97,7 +97,7 @@ async function init() {
 
 }
 
-function loadTheme() { currentTheme = localStorage.getItem('theme') || 'light'; applyTheme(); }
+function loadTheme() { currentTheme = localStorage.getItem('theme') || 'liquid-glass'; applyTheme(); }
 function applyTheme() {
   document.body.className = document.body.className.replace(/theme-[a-z0-9-]+/gi, '').trim();
   if (currentTheme !== 'light') document.body.classList.add('theme-' + currentTheme);
@@ -171,7 +171,7 @@ async function syncSettingsPanel() {
 // Values are clamped here so a hand-edited store can never make the UI
 // unreadable or blur-heavy: blur is capped at 18px and only static panels
 // use it (see styles.css), opacity stays within a readable band.
-const LIQUID_GLASS_DEFAULTS = { transparency: 84, blur: 18, reflection: 60, border: 38, ambient: 50, background: 'aurora' };
+const LIQUID_GLASS_DEFAULTS = { transparency: 90, blur: 12, reflection: 78, border: 52, ambient: 85, background: 'aurora' };
 function _lgClamp(v, lo, hi, fallback) {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
@@ -198,7 +198,33 @@ function applyLiquidGlassSettings() {
   b.style.setProperty('--lg-ambient', (s.ambient / 100).toFixed(3));
   b.dataset.lgBackground = s.background;
   b.classList.toggle('lg-ambient-off', s.ambient === 0);
+  initLiquidGlassPointer();
 }
+
+// Pointer specular: soft highlight following the cursor across the glass
+// (proportional position, so every pane catches the same light). rAF
+// throttled, hover/fine-pointer only, off under reduced motion; it only
+// moves CSS variables -- no layout work and no new animation loops.
+let _lgPointerQueued = false;
+function initLiquidGlassPointer() {
+  if (window._lgPointerBound) return;
+  window._lgPointerBound = true;
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  window.addEventListener('pointermove', function (e) {
+    if (currentTheme !== 'liquid-glass' || _lgPointerQueued) return;
+    _lgPointerQueued = true;
+    const x = e.clientX, y = e.clientY;
+    requestAnimationFrame(function () {
+      _lgPointerQueued = false;
+      if (currentTheme !== 'liquid-glass') return;
+      const st = document.body.style;
+      st.setProperty('--lg-mx', Math.round(x / Math.max(1, window.innerWidth) * 100) + '%');
+      st.setProperty('--lg-my', Math.round(y / Math.max(1, window.innerHeight) * 100) + '%');
+    });
+  }, { passive: true });
+}
+
 function syncLiquidGlassPanel() {
   const s = getLiquidGlassSettings();
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
