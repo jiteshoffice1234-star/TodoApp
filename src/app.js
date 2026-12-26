@@ -103,6 +103,7 @@ function applyTheme() {
   const t = THEMES.find(x => x.id === currentTheme);
   document.getElementById('themeToggle').textContent = t ? t.icon : '☀️';
   document.getElementById('themeToggle').title = t ? t.label : 'Light';
+  applyAppearanceSettings();
   if (pipActive) window.api.updatePipTheme(currentTheme);
 }
 function toggleTheme() {
@@ -111,9 +112,60 @@ function toggleTheme() {
   currentTheme = THEMES[next].id;
   localStorage.setItem('theme', currentTheme);
   applyTheme();
+  const themeSel = document.getElementById('setThemeSelect');
+  if (themeSel) themeSel.value = currentTheme;
   showToast(`Theme: ${THEMES[next].label}`, THEMES[next].icon);
 }
 async function persist() { await window.api.saveData(data); }
+
+// --- Appearance / Settings panel ---
+// Glass + reduce-motion + in-app ticker visibility live in data.settings
+// (the same getSetting/saveSetting store main.js uses); the theme keeps its
+// existing localStorage key so nothing about the old toggles changes.
+function applyAppearanceSettings() {
+  document.body.classList.toggle('glass-on', data.settings.glassEffect !== false);
+  document.body.classList.toggle('reduce-motion', !!data.settings.reduceMotion);
+  _tickerPaused = !!data.settings.reduceMotion || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  applyInAppTickerVisibility();
+}
+function applyInAppTickerVisibility() {
+  const tw = document.querySelector('.ticker-window');
+  const show = data.settings.showInAppTicker !== false;
+  if (tw) tw.style.display = show ? '' : 'none';
+  if (!show && _tickerRafId) { cancelAnimationFrame(_tickerRafId); _tickerRafId = null; _tickerLastTs = 0; _tickerCarry = 0; }
+  if (show) startTickerLoop();
+}
+function openSettings() {
+  document.getElementById('settingsModal').classList.remove('hidden');
+  syncSettingsPanel();
+}
+function closeSettings() {
+  document.getElementById('settingsModal').classList.add('hidden');
+}
+async function syncSettingsPanel() {
+  const el = (id) => document.getElementById(id);
+  if (el('setShowTicker')) el('setShowTicker').checked = data.settings.showInAppTicker !== false;
+  if (el('setPipEnabled')) el('setPipEnabled').checked = !!pipActive;
+  if (el('setPomoEnabled')) el('setPomoEnabled').checked = !!pomodoroActive;
+  if (el('setGlassEffect')) el('setGlassEffect').checked = data.settings.glassEffect !== false;
+  if (el('setReduceMotion')) el('setReduceMotion').checked = !!data.settings.reduceMotion;
+  const sel = el('setThemeSelect');
+  if (sel) {
+    if (!sel.options.length) {
+      THEMES.forEach(t => { const o = document.createElement('option'); o.value = t.id; o.textContent = `${t.icon} ${t.label}`; sel.appendChild(o); });
+    }
+    sel.value = currentTheme;
+  }
+  let pomoSettings = {};
+  try { if (window.api.getPomodoroSettings) pomoSettings = await window.api.getPomodoroSettings(); } catch (e) {}
+  const mode = (pomoSettings && pomoSettings.pomodoroDefaultMode === 'expanded') ? 'expanded' : 'mini';
+  document.querySelectorAll('#setPomoDefaultMode .settings-seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+}
+async function savePomodoroWindowSettings(patch) {
+  // Partial patch only: main merges it into pomodoroSettings, so the setup
+  // view's minutes/skip-breaks keys and these keys never wipe each other.
+  try { if (window.api.savePomodoroSettings) await window.api.savePomodoroSettings(patch); } catch (e) {}
+}
 
 // --- Notifications ---
 function checkDueNotifications() {
@@ -409,7 +461,7 @@ function startTickerLoop() {
 }
 
 function tickerFrame(ts) {
-  if (_tickerPaused || document.hidden || _tickerContentWidth <= 0) {
+  if (_tickerPaused || document.hidden || _tickerContentWidth <= 0 || data.settings.showInAppTicker === false) {
     _tickerRafId = null;
     _tickerLastTs = 0;
     _tickerCarry = 0;
@@ -1020,6 +1072,49 @@ function bindEvents() {
   document.getElementById('themeToggle').addEventListener('click', toggleTheme);
   document.getElementById('pipBtn').addEventListener('click', pipToggle);
   document.getElementById('pomoFloatBtn').addEventListener('click', pomodoroToggle);
+  document.getElementById('settingsBtn').addEventListener('click', openSettings);
+  document.getElementById('setShowTicker').addEventListener('change', async function () {
+    data.settings.showInAppTicker = this.checked;
+    applyInAppTickerVisibility();
+    await persist();
+    showToast(this.checked ? 'Ticker bar shown' : 'Ticker bar hidden', '📺');
+  });
+  document.getElementById('setPipEnabled').addEventListener('change', async function () {
+    if (this.checked !== pipActive) await pipToggle();
+    this.checked = !!pipActive;
+  });
+  document.getElementById('setPomoEnabled').addEventListener('change', async function () {
+    if (this.checked !== pomodoroActive) await pomodoroToggle();
+    this.checked = !!pomodoroActive;
+  });
+  document.querySelectorAll('#setPomoDefaultMode .settings-seg-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      document.querySelectorAll('#setPomoDefaultMode .settings-seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+      await savePomodoroWindowSettings({ pomodoroDefaultMode: btn.dataset.mode });
+      showToast(btn.dataset.mode === 'expanded' ? 'Pomodoro opens as the expanded panel' : 'Pomodoro opens as mini (setup / pill)', '⏱️');
+    });
+  });
+  document.getElementById('setThemeSelect').addEventListener('change', function () {
+    currentTheme = this.value;
+    localStorage.setItem('theme', currentTheme);
+    applyTheme();
+    const t = THEMES.find(x => x.id === currentTheme);
+    showToast(`Theme: ${t ? t.label : currentTheme}`, t ? t.icon : '🎨');
+  });
+  document.getElementById('setGlassEffect').addEventListener('change', async function () {
+    data.settings.glassEffect = this.checked;
+    applyAppearanceSettings();
+    await persist();
+    showToast(this.checked ? 'Frosted glass on' : 'Frosted glass off', '🪟');
+  });
+  document.getElementById('setReduceMotion').addEventListener('change', async function () {
+    data.settings.reduceMotion = this.checked;
+    _tickerPaused = this.checked || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    applyAppearanceSettings();
+    await persist();
+    if (!this.checked) startTickerLoop();
+    showToast(this.checked ? 'Reduced motion on' : 'Reduced motion off', '🍃');
+  });
   document.getElementById('clearCompleted').addEventListener('click', clearCompleted);
   document.getElementById('manageTags').addEventListener('click', openTagModal);
   document.getElementById('addTagBtn').addEventListener('click', addTag);
@@ -1075,6 +1170,7 @@ function bindEvents() {
 window.toggleSpeedDial = toggleSpeedDial; window.closeSpeedDial = closeSpeedDial;
 window.toggleTodo = toggleTodo; window.togglePin = togglePin; window.deleteTodo = deleteTodo;
 window.editTodo = editTodo; window.closeModal = closeModal; window.closeTagModal = closeTagModal;
+window.openSettings = openSettings; window.closeSettings = closeSettings;
 window.selectTagColor = selectTagColor; window.deleteTag = deleteTag;
 window.toggleTagOption = toggleTagOption;
 
@@ -1201,6 +1297,7 @@ function getPaletteCommands(query) {
     { icon: '✏️', label: 'New Todo', hint: 'N', run: () => openAddModal() },
     { icon: '⚡', label: 'Quick Add', hint: 'focus bar', run: () => setTimeout(() => document.getElementById('quickAddInput').focus(), 30) },
     { icon: '🏷️', label: 'Manage Tags', hint: 'tags', run: openTagModal },
+    { icon: '⚙️', label: 'Settings', hint: 'ticker · pomodoro · glass', run: openSettings },
     { icon: '📺', label: 'Pop Out Ticker', hint: 'pip', run: pipToggle },
     { icon: '⏱️', label: 'Floating Pomodoro', hint: 'focus', run: pomodoroToggle },
     { icon: '☀️', label: 'Next Theme', hint: 'light/dark/neo', run: toggleTheme },

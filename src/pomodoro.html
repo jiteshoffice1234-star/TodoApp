@@ -44,8 +44,8 @@ body.theme-glass {
   --border: rgba(255,255,255,0.7); --shadow: 0 10px 40px rgba(0,0,0,0.22);
   --focus: #e0533d; --break: #2ba46f; --track: rgba(26,26,46,0.08);
   --ring-track: rgba(26,26,46,0.1);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  /* Backdrop blur is applied to the static panels below (capped), not to
+     the transparent body — blurring the whole window was a GPU cost. */
 }
 body.theme-minimal {
   --card: #fafafa; --text: #222222; --muted: #9a9a9a;
@@ -270,14 +270,36 @@ body.is-break #pillView.active { animation: pillGlowBreak 2.6s ease-in-out infin
   50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--break) 14%, transparent), var(--shadow); }
 }
 
-/* Heavy backdrop blur is a real GPU cost on weaker PCs: drop it when the
-   system asks for reduced transparency, and stop the running glow pulse
-   when the system asks for reduced motion. */
+/* Frosted-glass panels: slight translucency + an inset top highlight over
+   the transparent window, with real backdrop blur capped at 12px and only
+   on these static panels in the glass theme. The pill glow stays as it was,
+   and both blur and animation drop out under the system preferences below. */
+#setupView, #pillView, #expandedView {
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,0.28);
+  transition: background 0.22s ease, color 0.22s ease, border-color 0.22s ease;
+}
+body.theme-glass #setupView, body.theme-glass #pillView, body.theme-glass #expandedView {
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+}
+/* The pill window size is fixed; hover reveals buttons by compressing the
+   (now flexing) timer text area instead of changing the window size. */
+#pillView { overflow: hidden; }
+.pill-info { flex: 1 1 auto; min-width: 0; }
+#pillTimer, #pillLabel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Awaiting prompt while staying compact: pulse the expand button so the
+   user knows a choice is waiting. The window itself never resizes. */
+body.awaiting-action #pillExpand { animation: awaitingPulse 1s ease-in-out infinite; opacity: 1; width: 28px; margin: 0 2px; }
+body.awaiting-action #setupExpand { opacity: 1; }
+@keyframes awaitingPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
 @media (prefers-reduced-transparency: reduce) {
-  body.theme-glass { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  body.theme-glass #setupView, body.theme-glass #pillView, body.theme-glass #expandedView { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  #setupView, #pillView, #expandedView { background: var(--card); }
 }
 @media (prefers-reduced-motion: reduce) {
   #pillView.active, body.is-break #pillView.active { animation: none; }
+  body.awaiting-action #pillExpand { animation: none; }
 }
 
 /* ========== EXPANDED VIEW (Phase 2) ========== */
@@ -578,6 +600,11 @@ body.is-break .target-fill { background: var(--break); }
   let _lastSec = -1;
   let _pulseTimer = null;
   let _lastW = 0, _lastH = 0, _lastR = false;
+  // A prompt never resizes or expands the window on its own: the pill pulses
+  // instead. Expanded opens only from the expand buttons, or at load when the
+  // user explicitly picks Expanded as the default mode in Settings.
+  let pomodoroDefaultMode = 'mini';
+  let awaitingNeedsAction = false;
 
   // Resize only when the size actually changes: repeating the same resize on
   // every state sync makes the pill flicker and burns CPU for nothing.
@@ -606,7 +633,7 @@ body.is-break .target-fill { background: var(--break); }
   }
 
   function savePrefs() {
-    api.saveSettings({ pomodoroMinutes: selectedMinutes, skipBreaks: skipBreaks.checked });
+    api.saveSettings({ pomodoroMinutes: selectedMinutes, skipBreaks: skipBreaks.checked, pomodoroDefaultMode: pomodoroDefaultMode });
   }
 
   function setMinutes(m) {
@@ -696,9 +723,12 @@ body.is-break .target-fill { background: var(--break); }
     sessionCount = state.sessionCount || 0;
     setSessionDots();
 
+    awaitingNeedsAction = !!state.awaiting;
+    document.body.classList.toggle('awaiting-action', awaitingNeedsAction);
     // An interruption / break-skip / missed-transition prompt needs a real
-    // choice; the compact pill has no room for it, so the panel opens itself.
-    if (state.awaiting && !expanded) openExpanded();
+    // choice, but it must never resize the window on its own. Stay compact:
+    // the pill pulses its expand button and shows "Action needed" until the
+    // user taps expand. There is no prompt-triggered expansion path.
 
     if (state.isStopped) {
       if (expanded) return; // the panel already shows idle; don't yank the view
@@ -730,6 +760,10 @@ body.is-break .target-fill { background: var(--break); }
       pillDistraction.textContent = dcount > 0 ? ('\uD83D\uDE24' + dcount) : '\uD83D\uDE24';
     }
     pillRing.style.strokeDashoffset = String(PILL_C * (1 - (remain / total)));
+    if (awaitingNeedsAction && !expanded) {
+      pillLabel.textContent = 'Action needed';
+      pillEmoji.textContent = '\u26A0\uFE0F';
+    }
 
     // Subtle pulse on the pill timer each second tick
     if (remain !== _lastSec) {
@@ -749,13 +783,15 @@ body.is-break .target-fill { background: var(--break); }
 
   // ---- Load saved settings ----
   api.getSettings().then(settings => {
-    if (settings.pomodoroMinutes) {
+    if (settings && settings.pomodoroMinutes) {
       selectedMinutes = parseInt(settings.pomodoroMinutes) || 25;
     }
-    if (settings.skipBreaks !== undefined) {
+    if (settings && settings.skipBreaks !== undefined) {
       skipBreaks.checked = !!settings.skipBreaks;
     }
+    pomodoroDefaultMode = (settings && settings.pomodoroDefaultMode === 'expanded') ? 'expanded' : 'mini';
     updateSetup();
+    if (pomodoroDefaultMode === 'expanded' && !expanded) openExpanded();
   });
 
   // Add pulse style via injected CSS (avoids touching the <style> block)
@@ -873,8 +909,8 @@ body.is-break .target-fill { background: var(--break); }
       : isBreak ? (s.kind === 'long' ? 'Long break' : 'Break')
       : s.mode ? 'Focus' : 'Idle';
     if (expLabel.textContent !== labelTxt) expLabel.textContent = labelTxt;
-    expPlayBtn.textContent = '\u23F8';
-    if (s.running) expPlayBtn.textContent = '\u23F8'; else expPlayBtn.textContent = '\u25B6';
+    const playGlyph = s.running ? '\u23F8' : '\u25B6';
+    if (expPlayBtn.textContent !== playGlyph) expPlayBtn.textContent = playGlyph;
     renderPrompt(s.awaiting);
   }
 
