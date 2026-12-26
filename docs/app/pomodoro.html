@@ -444,6 +444,7 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
   border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text);
 }
 .h-edit input[type=number] { flex: 0 0 58px; }
+.h-edit input[type=text] { flex: 1 1 90px; }
 .h-edit button {
   flex: none; padding: 4px 8px; font-size: 11px; border-radius: 8px;
   border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer;
@@ -1659,6 +1660,7 @@ if(KIND==="pip"){
           '<span class="h-icon">' + info.icon + '</span>' +
           '<div class="h-edit">' +
           '<input type="number" min="1" max="720" value="' + Math.max(1, Math.round(s.elapsedMs / 60000)) + '" id="em_' + s.id + '" />' +
+          '<input type="text" maxlength="80" placeholder="note" value="' + esc(s.note || '') + '" id="en_' + s.id + '" />' +
           '<select id="es_' + s.id + '">' +
           STATUSES.map(function (st) { return '<option value="' + st + '"' + (st === s.status ? ' selected' : '') + '>' + st + '</option>'; }).join('') +
           '</select>' +
@@ -1669,9 +1671,10 @@ if(KIND==="pip"){
           e.stopPropagation();
           var mins = parseInt(document.getElementById('em_' + s.id).value, 10);
           var status = document.getElementById('es_' + s.id).value;
+          var note = document.getElementById('en_' + s.id).value.trim() || null;
           if (!mins || mins < 1) return;
           editingId = null;
-          cmdBus.send({ op: 'session:update', id: s.id, patch: { elapsedMinutes: mins, status: status } });
+          cmdBus.send({ op: 'session:update', id: s.id, patch: { elapsedMinutes: mins, status: status, note: note } });
           refreshHistory(500);
         });
         row.querySelector('#ecancel_' + s.id).addEventListener('click', function (e) {
