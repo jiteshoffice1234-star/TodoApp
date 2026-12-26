@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:;">
   <title>Todo App</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=lg2">
 </head>
 <body>
   <div id="toastContainer" class="toast-container"></div>
@@ -223,11 +223,11 @@
         <label class="settings-label" for="setThemeSelect">Theme</label>
         <select id="setThemeSelect" class="settings-select"></select>
         <div class="settings-section">Liquid Glass — real glass experience</div>
-        <div class="lg-range-row"><label class="settings-label" for="lgTransparency">Transparency <span class="lg-range-val" id="lgTransparencyVal">84%</span></label><input type="range" id="lgTransparency" class="lg-range" min="55" max="94" step="1" /></div>
-        <div class="lg-range-row"><label class="settings-label" for="lgBlur">Blur intensity <span class="lg-range-val" id="lgBlurVal">18px</span></label><input type="range" id="lgBlur" class="lg-range" min="0" max="18" step="1" /></div>
-        <div class="lg-range-row"><label class="settings-label" for="lgReflection">Reflection intensity <span class="lg-range-val" id="lgReflectionVal">60%</span></label><input type="range" id="lgReflection" class="lg-range" min="0" max="100" step="1" /></div>
-        <div class="lg-range-row"><label class="settings-label" for="lgBorder">Border brightness <span class="lg-range-val" id="lgBorderVal">38%</span></label><input type="range" id="lgBorder" class="lg-range" min="8" max="80" step="1" /></div>
-        <div class="lg-range-row"><label class="settings-label" for="lgAmbient">Ambient animation <span class="lg-range-val" id="lgAmbientVal">50%</span></label><input type="range" id="lgAmbient" class="lg-range" min="0" max="100" step="1" /></div>
+        <div class="lg-range-row"><label class="settings-label" for="lgTransparency">Transparency <span class="lg-range-val" id="lgTransparencyVal">90%</span></label><input type="range" id="lgTransparency" class="lg-range" min="55" max="94" step="1" /></div>
+        <div class="lg-range-row"><label class="settings-label" for="lgBlur">Blur intensity <span class="lg-range-val" id="lgBlurVal">12px</span></label><input type="range" id="lgBlur" class="lg-range" min="0" max="18" step="1" /></div>
+        <div class="lg-range-row"><label class="settings-label" for="lgReflection">Reflection intensity <span class="lg-range-val" id="lgReflectionVal">78%</span></label><input type="range" id="lgReflection" class="lg-range" min="0" max="100" step="1" /></div>
+        <div class="lg-range-row"><label class="settings-label" for="lgBorder">Border brightness <span class="lg-range-val" id="lgBorderVal">52%</span></label><input type="range" id="lgBorder" class="lg-range" min="8" max="80" step="1" /></div>
+        <div class="lg-range-row"><label class="settings-label" for="lgAmbient">Ambient animation <span class="lg-range-val" id="lgAmbientVal">85%</span></label><input type="range" id="lgAmbient" class="lg-range" min="0" max="100" step="1" /></div>
         <label class="settings-label" for="lgBackground">Background style</label>
         <select id="lgBackground" class="settings-select"><option value="aurora">Aurora (blue / violet / teal)</option><option value="deep">Deep (calm dark)</option><option value="sunset">Sunset (amber / rose)</option><option value="mist">Mist (soft slate)</option></select>
         <p class="settings-hint">Tip: pick the Liquid Glass theme above, then tune it here. Blur is capped and only used on static panels — never on the moving ticker.</p>
@@ -237,6 +237,6 @@
 
   <script src="timer-engine.js"></script>
   <script src="api-web.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=lg2"></script>
 </body>
 </html>
