@@ -43,7 +43,8 @@ contextBridge.exposeInMainWorld('pomodoroApi', {
     return ipcRenderer.invoke('pomodoro:export-csv');
   },
   setMode: (mode) => {
-    // compact keeps the pill always-on-top; expanded releases it.
+    // Both modes keep the pill/panel always-on-top (expanded used to release
+    // it and sink behind other windows; that behaviour was removed in PR #2).
     return ipcRenderer.invoke('pomodoro:set-mode', mode);
   },
 });

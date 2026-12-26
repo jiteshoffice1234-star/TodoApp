@@ -176,6 +176,35 @@ function clampToWorkArea(win) {
   }
 }
 
+function pomodoroModeKeyForSize(w, h, resizable) {
+  if (resizable) return 'expanded';
+  return w <= 240 ? 'mini' : 'setup';
+}
+function getPomodoroPosForMode(modeKey) {
+  try {
+    const byMode = getSetting('pomodoroPosByMode') || {};
+    if (Array.isArray(byMode[modeKey]) && byMode[modeKey].length === 2) return byMode[modeKey];
+    if (modeKey === 'mini' || modeKey === 'setup') return getSetting('pomodoroPos');
+  } catch (e) {}
+  return null;
+}
+function savePomodoroPosForMode(modeKey, pos) {
+  if (!Array.isArray(pos) || pos.length !== 2) return;
+  try {
+    const byMode = getSetting('pomodoroPosByMode') || {};
+    byMode[modeKey] = pos;
+    saveSetting('pomodoroPosByMode', byMode);
+    saveSetting('pomodoroPos', pos);
+  } catch (e) {}
+}
+function pomodoroWorkAreaForPoint(x, y, w, h) {
+  try {
+    return screen.getDisplayNearestPoint({ x: x + Math.round(w / 2), y: y + Math.round(h / 2) }).workArea;
+  } catch (e) {
+    return screen.getPrimaryDisplay().workArea;
+  }
+}
+
 function trackFloatingWindow(win, settingsKey) {
   let persistTimer = null;
   let lastSavedPos = null;
@@ -449,9 +478,31 @@ ipcMain.handle('pip:drag-move', (_, x, y) => {
 // --- Pomodoro floating window ---
 function openPomodoroWindow() {
   if (pomodoroWindow && !pomodoroWindow.isDestroyed()) { pomodoroWindow.focus(); return true; }
+  // Start at the size the renderer will actually use (setup 320x462, pill
+  // 210x52, or the expanded panel) so the window does not appear at the old
+  // 320x320 creation size and then jump when the renderer resizes it.
+  const pomoSettings = getSetting('pomodoroSettings') || {};
+  const savedExpanded = getSetting('pomodoroExpandedSize');
+  let timerMode = null;
+  try {
+    const ts = timerEngine.getState();
+    timerMode = ts && ts.mode;
+  } catch (e) {}
+  // A stored prompt state never chooses the opening size: the window opens
+  // expanded only when the user picked Expanded as the default mode.
+  const startExpanded = pomoSettings.pomodoroDefaultMode === 'expanded';
+  let initW = 320, initH = 462, initResizable = false;
+  if (startExpanded) {
+    initW = Array.isArray(savedExpanded) && savedExpanded[0] >= 300 ? Math.round(savedExpanded[0]) : 452;
+    initH = Array.isArray(savedExpanded) && savedExpanded[1] >= 320 ? Math.round(savedExpanded[1]) : 560;
+    initResizable = true;
+  } else if (timerMode) {
+    initW = 210; initH = 52;
+  }
   pomodoroWindow = new BrowserWindow({
-    width: 320, height: 320, minWidth: 280, minHeight: 280,
-    resizable: false, frame: false, alwaysOnTop: true, show: false,
+    width: initW, height: initH,
+    minWidth: initResizable ? 300 : initW, minHeight: initResizable ? 320 : initH,
+    resizable: initResizable, frame: false, alwaysOnTop: true, show: false,
     skipTaskbar: true, backgroundColor: '#00000000', transparent: true,
     webPreferences: {
       preload: path.join(__dirname, 'pomodoro_preload.js'),
@@ -464,13 +515,35 @@ function openPomodoroWindow() {
   pomodoroWindow.once('ready-to-show', () => { if (pomodoroWindow && !pomodoroWindow.isDestroyed()) pomodoroWindow.show(); });
   pomodoroWindow.on('show', () => { try { pomodoroWindow.setAlwaysOnTop(true, 'screen-saver'); } catch (e) {} });
 
-  // Restore the last position, then make sure the pill is fully on screen.
-  const savedPomoPos = getSetting('pomodoroPos');
+  // Restore this mode's own remembered position (mini/setup/expanded are
+  // tracked separately, with the legacy single pomodoroPos as fallback), so
+  // returning to the pill does not reuse the expanded panel's coordinates.
+  const savedPomoPos = getPomodoroPosForMode(pomodoroModeKeyForSize(initW, initH, initResizable));
   if (Array.isArray(savedPomoPos) && savedPomoPos.length === 2) {
     try { pomodoroWindow.setPosition(Math.round(savedPomoPos[0]), Math.round(savedPomoPos[1])); } catch (e) {}
   }
   clampToWorkArea(pomodoroWindow);
-  trackFloatingWindow(pomodoroWindow, 'pomodoroPos');
+  let pomoPersistTimer = null;
+  let lastSavedPomoPos = null;
+  const saveCurrentPomodoroPos = () => {
+    if (!pomodoroWindow || pomodoroWindow.isDestroyed()) return;
+    const [w, h] = pomodoroWindow.getSize();
+    const pos = clampToWorkArea(pomodoroWindow) || pomodoroWindow.getPosition();
+    const key = pos[0] + ',' + pos[1];
+    if (lastSavedPomoPos === key) return;
+    lastSavedPomoPos = key;
+    savePomodoroPosForMode(pomodoroModeKeyForSize(w, h, pomodoroWindow.isResizable()), pos);
+    if (pomodoroWindow.isResizable()) {
+      try { saveSetting('pomodoroExpandedSize', [w, h]); } catch (e) {}
+    }
+  };
+  const scheduleSavePomodoroPos = () => {
+    clearTimeout(pomoPersistTimer);
+    pomoPersistTimer = setTimeout(saveCurrentPomodoroPos, 350);
+  };
+  pomodoroWindow.on('moved', scheduleSavePomodoroPos);
+  pomodoroWindow.on('resize', scheduleSavePomodoroPos);
+  pomodoroWindow.on('restore', () => clampToWorkArea(pomodoroWindow));
 
   pomodoroWindow.webContents.once('did-finish-load', () => {
     if (pomodoroWindow && !pomodoroWindow.isDestroyed()) {
@@ -482,6 +555,7 @@ function openPomodoroWindow() {
   });
 
   pomodoroWindow.on('closed', () => {
+    if (pomoPersistTimer) clearTimeout(pomoPersistTimer);
     pomodoroWindow = null;
     saveSetting('pomodoroActive', false);
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -534,6 +608,10 @@ ipcMain.handle('pomodoro:get-settings', () => {
   settings.savedDuration = getSetting('pomodoroSavedDuration');
   settings.isStopped = !timerEngine.getState().mode;
   settings.expandedSize = getSetting('pomodoroExpandedSize');
+  if (settings.pomodoroDefaultMode !== 'expanded') settings.pomodoroDefaultMode = 'mini';
+  // Older builds stored a prompt-expansion preference; it is removed and must
+  // never be handed back to the renderer or resurrected from saved settings.
+  delete settings.autoExpandOnPrompt;
   return settings;
 });
 
@@ -559,7 +637,11 @@ ipcMain.handle('pomodoro:export-csv', async () => {
 });
 
 ipcMain.handle('pomodoro:save-settings', (_, settings) => {
-  saveSetting('pomodoroSettings', settings);
+  // Merge instead of replacing: the setup view saves only minutes/skip-breaks,
+  // and that must not wipe the default-mode key owned by Settings.
+  const merged = Object.assign({}, getSetting('pomodoroSettings') || {}, settings || {});
+  delete merged.autoExpandOnPrompt;
+  saveSetting('pomodoroSettings', merged);
   return true;
 });
 
@@ -571,14 +653,34 @@ ipcMain.handle('pomodoro:resize', (_, width, height, resizable) => {
     // size is remembered for the next open.
     const w = Math.max(60, Math.round(width));
     const h = Math.max(30, Math.round(height));
-    pomodoroWindow.setMinimumSize(resizable ? 300 : w, resizable ? 320 : h);
+    const isExpanded = !!resizable;
+    const modeKey = pomodoroModeKeyForSize(w, h, isExpanded);
+    const oldPos = pomodoroWindow.getPosition();
+    const oldSize = pomodoroWindow.getSize();
+    pomodoroWindow.setMinimumSize(isExpanded ? 300 : w, isExpanded ? 320 : h);
     pomodoroWindow.setSize(w, h);
-    pomodoroWindow.setResizable(!!resizable);
-    if (resizable) {
+    pomodoroWindow.setResizable(isExpanded);
+    const savedPos = getPomodoroPosForMode(modeKey);
+    if (Array.isArray(savedPos) && savedPos.length === 2) {
+      pomodoroWindow.setPosition(Math.round(savedPos[0]), Math.round(savedPos[1]));
+    } else {
+      // No remembered spot for this mode yet: anchor to the current corner,
+      // shifting only as far as needed to keep the larger panel on screen
+      // instead of always keeping the top-left and then clamping-jumping.
+      try {
+        const wa = pomodoroWorkAreaForPoint(oldPos[0], oldPos[1], oldSize[0], oldSize[1]);
+        let nx = oldPos[0], ny = oldPos[1];
+        if (nx + w > wa.x + wa.width) nx = wa.x + wa.width - w;
+        if (ny + h > wa.y + wa.height) ny = wa.y + wa.height - h;
+        nx = Math.max(wa.x, nx); ny = Math.max(wa.y, ny);
+        pomodoroWindow.setPosition(Math.round(nx), Math.round(ny));
+      } catch (e) {}
+    }
+    if (isExpanded) {
       try { saveSetting('pomodoroExpandedSize', [w, h]); } catch (e) {}
     }
-    // A resize can push the window past the screen edge; keep it grabbable.
-    try { clampToWorkArea(pomodoroWindow); } catch (e) {}
+    const clamped = clampToWorkArea(pomodoroWindow);
+    savePomodoroPosForMode(modeKey, clamped || pomodoroWindow.getPosition());
   }
   return true;
 });

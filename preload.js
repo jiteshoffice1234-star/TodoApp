@@ -20,4 +20,6 @@ contextBridge.exposeInMainWorld('api', {
   onPomodoroSync: (callback) => ipcRenderer.on('pomodoro:sync', (_, state) => callback(state)),
   onPomodoroClosedByWindow: (callback) => ipcRenderer.on('pomodoro:closed-by-window', callback),
   setPomodoroTodo: (todoId, title) => ipcRenderer.invoke('pomodoro:set-todo', todoId, title),
+  getPomodoroSettings: () => ipcRenderer.invoke('pomodoro:get-settings'),
+  savePomodoroSettings: (settings) => ipcRenderer.invoke('pomodoro:save-settings', settings),
 });

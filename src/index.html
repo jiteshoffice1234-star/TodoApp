@@ -20,6 +20,7 @@
       <div class="header-actions" id="headerActions">
         <button id="clearCompleted" class="icon-btn hidden" title="Clear completed">🗑️</button>
         <button id="manageTags" class="icon-btn" title="Tags">🏷️</button>
+        <button id="settingsBtn" class="icon-btn" title="Settings">⚙️</button>
         <button id="themeToggle" class="icon-btn" title="Toggle theme">🌙</button>
 
         <button id="pipBtn" class="icon-btn" title="Pop Out Ticker">📺</button>
@@ -28,7 +29,7 @@
     </header>
 
     <!-- News Ticker -->
-    <div class="ticker-window">
+    <div class="ticker-window" id="inAppTicker">
       <div class="ticker-train" id="todoTicker"></div>
     </div>
 
@@ -205,6 +206,41 @@
           <button class="btn-primary" id="addTagBtn">+</button>
         </div>
         <div id="tagList" class="cat-list"></div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Settings Modal: every floating-window / ticker / appearance option in
+       one place inside the app. The header icons and the floating windows'
+       own buttons keep working and stay in sync. -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-overlay"></div>
+    <div class="modal-content settings-content">
+      <div class="modal-header">
+        <h2>⚙️ Settings</h2>
+        <button class="icon-btn" onclick="closeSettings()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-section">Floating windows</div>
+        <label class="switch"><input type="checkbox" id="setShowTicker" /><span class="slider"></span><span class="switch-label">Show ticker bar in this window</span></label>
+        <label class="switch"><input type="checkbox" id="setPipEnabled" /><span class="slider"></span><span class="switch-label">Pop-out ticker (separate floating bar)</span></label>
+        <label class="switch"><input type="checkbox" id="setPomoEnabled" /><span class="slider"></span><span class="switch-label">Floating Pomodoro</span></label>
+
+        <div class="settings-section">Pomodoro behaviour</div>
+        <label class="settings-label">Open Pomodoro as</label>
+        <div class="settings-seg" id="setPomoDefaultMode">
+          <button type="button" class="settings-seg-btn" data-mode="mini">Mini (setup / pill)</button>
+          <button type="button" class="settings-seg-btn" data-mode="expanded">Expanded panel</button>
+        </div>
+        <p class="settings-hint">The ▦ / ▣ expand buttons and ✕ close buttons on the floating windows themselves still work too.</p>
+
+        <div class="settings-section">Appearance</div>
+        <label class="settings-label" for="setThemeSelect">Theme</label>
+        <select id="setThemeSelect" class="settings-select"></select>
+        <label class="switch"><input type="checkbox" id="setGlassEffect" /><span class="slider"></span><span class="switch-label">Frosted glass surfaces</span></label>
+        <label class="switch"><input type="checkbox" id="setReduceMotion" /><span class="slider"></span><span class="switch-label">Reduce motion</span></label>
+        <p class="settings-hint">Glass blur is capped (12px) and only used on static panels — header, cards, dialogs — never on the moving ticker, so it stays smooth on weaker PCs.</p>
       </div>
     </div>
   </div>
