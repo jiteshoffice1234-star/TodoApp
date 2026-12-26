@@ -881,6 +881,18 @@ if(KIND==="pip"){
     };
   }
 
+  // Theme: the parent pushes the selected theme; without subscribing here
+  // the web floating timer always rendered in the initial light theme
+  // regardless of the chosen theme. Standalone visits read the same
+  // localStorage theme key the main app writes.
+  function applyPomoTheme(theme) {
+    document.body.classList.remove.apply(document.body.classList,
+      Array.prototype.filter.call(document.body.classList, function (c) { return c.indexOf('theme-') === 0; }));
+    document.body.classList.add('theme-' + (theme || 'light'));
+  }
+  cmdBus.onTheme(applyPomoTheme);
+  if (!embedded) { try { applyPomoTheme(localStorage.getItem('theme')); } catch (e) {} }
+
   // ---- prompt overlay ----
   function setPrompt(title, sub, actions) {
     promptTitle.textContent = title;
