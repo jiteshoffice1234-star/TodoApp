@@ -1479,6 +1479,9 @@ if(KIND==="pip"){
   var profilesBody = document.getElementById('profilesBody');
   var profEditId = null;
   var profConfirmAsked = null;
+  var profDraft = null;
+  var profSig = '';
+  var profKnownIds = null;
   function profEsc(x) {
     return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
@@ -1491,22 +1494,63 @@ if(KIND==="pip"){
     return '<label class="set-row">' + label +
       ' <input type="number" data-prof="' + key + '" min="' + min + '" max="' + max + '" value="' + val + '"></label>';
   }
-  function renderProfiles() {
-    if (!st) return;
+  function profilesSig() {
+    var parts = [st.activeProfileId || '', st.pendingProfileSwitch || ''];
     var list = st.profiles || [];
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      parts.push(p.id + ':' + p.name + ':' + p.focusMinutes + ':' + p.shortBreakMinutes + ':' +
+        p.longBreakMinutes + ':' + p.longBreakEvery + ':' + p.dailyTargetMinutes + ':' + (p.autoCycle ? 1 : 0));
+    }
+    return parts.join('|');
+  }
+  // The engine pushes state a few times a second, so the profiles body must
+  // only rebuild when profile data actually changed: rebuilding every tick
+  // replaces the buttons under the pointer and wipes half-typed edits.
+  function captureDraft() {
+    if (!profEditId || !profilesBody.firstChild) return null;
+    var d = {};
+    var nameEl = profilesBody.querySelector('input[data-prof="name"]');
+    d.name = nameEl ? nameEl.value : '';
+    var keys = ['focusMinutes', 'shortBreakMinutes', 'longBreakMinutes', 'longBreakEvery', 'dailyTargetMinutes'];
+    for (var k = 0; k < keys.length; k++) {
+      var el = profilesBody.querySelector('input[data-prof="' + keys[k] + '"]');
+      d[keys[k]] = el ? el.value : '';
+    }
+    var a = profilesBody.querySelector('input[data-prof="autoCycle"]');
+    d.autoCycle = a ? a.checked : true;
+    return d;
+  }
+  function renderProfiles(force) {
+    if (!st) return;
+    if (profEditId && !profDraft) { var d0 = captureDraft(); if (d0) profDraft = d0; }
+    var sig = profilesSig();
+    if (!force && sig === profSig) return;
+    var list = st.profiles || [];
+    var prev = profKnownIds;
+    profKnownIds = {};
+    for (var pi = 0; pi < list.length; pi++) profKnownIds[list[pi].id] = 1;
+    // A brand-new profile (the Add button) opens straight into its editor.
+    if (prev && !profEditId) {
+      for (var ni = 0; ni < list.length; ni++) {
+        if (!prev[list[ni].id]) { profEditId = list[ni].id; profDraft = null; profSig = sig; break; }
+      }
+    }
     var act = st.activeProfileId;
     var html = '';
     for (var i = 0; i < list.length; i++) {
       var p = list[i];
+      var draft = profEditId === p.id ? profDraft : null;
       if (profEditId === p.id) {
+        var v = function (k, dflt) { return draft && draft[k] !== '' && draft[k] != null ? draft[k] : (draft ? (draft[k] || '') : dflt); };
         html += '<div class="prof-row"><label class="set-row">Name ' +
-          '<input type="text" data-prof="name" maxlength="40" value="' + profEsc(p.name) + '" style="width:110px"></label>' +
-          profField('Focus (min)', p.focusMinutes, 'focusMinutes', 1, 480) +
-          profField('Short break (min)', p.shortBreakMinutes, 'shortBreakMinutes', 1, 240) +
-          profField('Long break (min)', p.longBreakMinutes, 'longBreakMinutes', 1, 480) +
-          profField('Long break every', p.longBreakEvery, 'longBreakEvery', 1, 24) +
-          profField('Daily target (min)', p.dailyTargetMinutes || 0, 'dailyTargetMinutes', 0, 1440) +
-          '<div class="skip-breaks"><label class="switch"><input type="checkbox" data-prof="autoCycle"' + (p.autoCycle ? ' checked' : '') + '><span class="slider"></span></label><label class="skip-label">Auto-cycle breaks</label></div>' +
+          '<input type="text" data-prof="name" maxlength="40" value="' + profEsc(draft ? draft.name : p.name) + '" style="width:110px"></label>' +
+          profField('Focus (min)', v('focusMinutes', p.focusMinutes), 'focusMinutes', 1, 480) +
+          profField('Short break (min)', v('shortBreakMinutes', p.shortBreakMinutes), 'shortBreakMinutes', 1, 240) +
+          profField('Long break (min)', v('longBreakMinutes', p.longBreakMinutes), 'longBreakMinutes', 1, 480) +
+          profField('Long break every', v('longBreakEvery', p.longBreakEvery), 'longBreakEvery', 1, 24) +
+          profField('Daily target (min)', v('dailyTargetMinutes', p.dailyTargetMinutes || 0), 'dailyTargetMinutes', 0, 1440) +
+          '<div class="skip-breaks"><label class="switch"><input type="checkbox" data-prof="autoCycle"' + ((draft ? draft.autoCycle : p.autoCycle) ? ' checked' : '') + '><span class="slider"></span></label><label class="skip-label">Auto-cycle breaks</label></div>' +
           '<div class="prof-actions"><button class="prof-btn primary" data-profact="save:' + p.id + '">Save</button>' +
           '<button class="prof-btn" data-profact="cancel">Cancel</button></div></div>';
       } else {
@@ -1520,12 +1564,15 @@ if(KIND==="pip"){
     }
     html += '<button class="prof-btn" data-profact="add" style="flex:none;width:100%;margin-top:4px">\uff0b Add profile</button>';
     profilesBody.innerHTML = html;
+    profSig = sig;
+    if (!profEditId) profDraft = null;
   }
   function showProfiles() {
     profEditId = null;
+    profDraft = null;
     setupView.classList.add('hidden');
     profilesView.classList.remove('hidden');
-    renderProfiles();
+    renderProfiles(true);
   }
   function profInp(key, lo, hi, dflt) {
     var el = profilesBody.querySelector('input[data-prof="' + key + '"]');
@@ -1541,10 +1588,12 @@ if(KIND==="pip"){
       cmdBus.send({ op: 'profile:add', profile: {} });
     } else if (act === 'cancel') {
       profEditId = null;
-      renderProfiles();
+      profDraft = null;
+      renderProfiles(true);
     } else if (act.indexOf('edit:') === 0) {
       profEditId = act.slice(5);
-      renderProfiles();
+      profDraft = null;
+      renderProfiles(true);
     } else if (act.indexOf('use:') === 0) {
       var id = act.slice(4);
       var needConfirm = st && st.mode && (st.running || st.elapsedMs > 0);
@@ -1573,6 +1622,7 @@ if(KIND==="pip"){
       if (autoEl) patch.autoCycle = !!autoEl.checked;
       cmdBus.send({ op: 'updateProfile', id: id2, patch: patch });
       profEditId = null;
+      profDraft = null;
     }
   });
   profilesBtn.addEventListener('click', showProfiles);
