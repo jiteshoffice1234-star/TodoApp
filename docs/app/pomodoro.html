@@ -87,6 +87,16 @@ body.theme-liquid-glass {
 }
 #setupView.hidden { display: none; }
 
+/* overlay views (history/stats/settings/keys) fill the viewport edge to
+   edge; on a wide desktop window that stretches them across the whole
+   screen while the timer card stays a centered 320px panel. Cap them to
+   the card's width and center them to match. */
+#historyView, #statsView, #settingsView, #keysView {
+  left: 50%; right: auto;
+  width: min(320px, 100vw);
+  transform: translateX(-50%);
+}
+
 .setup-close {
   position: absolute; top: 14px; right: 14px; width: 30px; height: 30px;
   border-radius: 50%; border: none; background: var(--chip);
@@ -334,6 +344,9 @@ body.is-break .prompt-btn.primary { background: var(--break); border-color: var(
 #statsView {
   position: absolute;
   inset: 0;
+  left: 50%; right: auto;
+  width: min(320px, 100vw);
+  transform: translateX(-50%);
   background: var(--card);
   z-index: 5;
   overflow-y: auto;
