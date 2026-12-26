@@ -896,6 +896,7 @@ body.is-break .target-fill { background: var(--break); }
   let statsData = null;
   let sessionsList = [];
   let historyFilterTodoId = null; // task filter set by clicking a row in "Where the time went"
+  let historyShown = 50; // history pagination: render 50 at a time, "show older" reveals more
   let hour30Data = null;
   let savedExpandedSize = null;
 
@@ -1024,12 +1025,13 @@ body.is-break .target-fill { background: var(--break); }
       panel.innerHTML = chip + '<div class="empty-note">' + (historyFilterTodoId ? 'No sessions for this task yet.' : 'No sessions yet. Start a focus or add a manual entry.') + '</div>';
       if (historyFilterTodoId) {
         const clearBtn = panel.querySelector('#hFilterClear');
-        if (clearBtn) clearBtn.addEventListener('click', function () { historyFilterTodoId = null; renderHistory(); });
+        if (clearBtn) clearBtn.addEventListener('click', function () { historyFilterTodoId = null; historyShown = 50; renderHistory(); });
       }
       return;
     }
     panel.innerHTML = chip;
-    list.forEach(function (s) {
+    const rows = list.slice(0, historyShown); // render newest historyShown only
+    rows.forEach(function (s) {
       const emoji = s.mode === 'stopwatch' ? '\u23F1' : s.mode === 'break' ? '\u2615' : s.mode === 'manual' ? '\u270D' : '\uD83C\uDF45';
       const mins = Math.max(1, Math.round(s.elapsedMs / 60000));
       const d = new Date(s.startedAt);
@@ -1060,6 +1062,14 @@ body.is-break .target-fill { background: var(--break); }
       });
       panel.appendChild(row);
     });
+    if (list.length > rows.length) {
+      const more = document.createElement('div');
+      more.className = 'empty-note';
+      more.style.cursor = 'pointer';
+      more.textContent = '\u2193 show older (' + (list.length - rows.length) + ' more)';
+      more.addEventListener('click', function () { historyShown += 50; renderHistory(); });
+      panel.appendChild(more);
+    }
     const pr = document.createElement('div');
     pr.style.marginTop = '8px';
     const pb = document.createElement('button');
@@ -1393,6 +1403,7 @@ body.is-break .target-fill { background: var(--break); }
     if (!row) return;
     e.stopPropagation();
     historyFilterTodoId = row.getAttribute('data-todo-id');
+    historyShown = 50;
     expTabs.forEach(function (x) { x.classList.toggle('active', x.dataset.tab === 'history'); });
     Object.keys(expPanels).forEach(function (k) { expPanels[k].classList.toggle('active', k === 'history'); });
     refreshAll();
