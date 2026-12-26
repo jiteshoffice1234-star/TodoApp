@@ -20,6 +20,7 @@
       <div class="header-actions" id="headerActions">
         <button id="clearCompleted" class="icon-btn hidden" title="Clear completed">🗑️</button>
         <button id="manageTags" class="icon-btn" title="Tags">🏷️</button>
+        <button id="settingsBtn" class="icon-btn" title="Settings">⚙️</button>
         <button id="themeToggle" class="icon-btn" title="Toggle theme">🌙</button>
 
         <button id="pipBtn" class="icon-btn" title="Pop Out Ticker">📺</button>
@@ -205,6 +206,31 @@
           <button class="btn-primary" id="addTagBtn">+</button>
         </div>
         <div id="tagList" class="cat-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal (web): theme + Liquid Glass, mirroring the desktop in-app Settings. Pop-out ticker / Pomodoro toggles stay in the header. -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-overlay"></div>
+    <div class="modal-content settings-content">
+      <div class="modal-header">
+        <h2>⚙️ Settings</h2>
+        <button class="icon-btn" onclick="closeSettings()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-section">Appearance</div>
+        <label class="settings-label" for="setThemeSelect">Theme</label>
+        <select id="setThemeSelect" class="settings-select"></select>
+        <div class="settings-section">Liquid Glass — real glass experience</div>
+        <div class="lg-range-row"><label class="settings-label" for="lgTransparency">Transparency <span class="lg-range-val" id="lgTransparencyVal">84%</span></label><input type="range" id="lgTransparency" class="lg-range" min="55" max="94" step="1" /></div>
+        <div class="lg-range-row"><label class="settings-label" for="lgBlur">Blur intensity <span class="lg-range-val" id="lgBlurVal">18px</span></label><input type="range" id="lgBlur" class="lg-range" min="0" max="18" step="1" /></div>
+        <div class="lg-range-row"><label class="settings-label" for="lgReflection">Reflection intensity <span class="lg-range-val" id="lgReflectionVal">60%</span></label><input type="range" id="lgReflection" class="lg-range" min="0" max="100" step="1" /></div>
+        <div class="lg-range-row"><label class="settings-label" for="lgBorder">Border brightness <span class="lg-range-val" id="lgBorderVal">38%</span></label><input type="range" id="lgBorder" class="lg-range" min="8" max="80" step="1" /></div>
+        <div class="lg-range-row"><label class="settings-label" for="lgAmbient">Ambient animation <span class="lg-range-val" id="lgAmbientVal">50%</span></label><input type="range" id="lgAmbient" class="lg-range" min="0" max="100" step="1" /></div>
+        <label class="settings-label" for="lgBackground">Background style</label>
+        <select id="lgBackground" class="settings-select"><option value="aurora">Aurora (blue / violet / teal)</option><option value="deep">Deep (calm dark)</option><option value="sunset">Sunset (amber / rose)</option><option value="mist">Mist (soft slate)</option></select>
+        <p class="settings-hint">Tip: pick the Liquid Glass theme above, then tune it here. Blur is capped and only used on static panels — never on the moving ticker.</p>
       </div>
     </div>
   </div>

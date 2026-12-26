@@ -18,6 +18,7 @@ const THEMES = [
   { id: 'glass', icon: '🪟', label: 'Glass' },
   { id: 'minimal', icon: '⚪', label: 'Minimal' },
   { id: 'clay', icon: '🏺', label: 'Clay' },
+  { id: 'liquid-glass', icon: '🫧', label: 'Liquid Glass' },
 ];
 let notifiedTodos = new Set();
 
@@ -98,7 +99,7 @@ async function init() {
 
 function loadTheme() { currentTheme = localStorage.getItem('theme') || 'light'; applyTheme(); }
 function applyTheme() {
-  document.body.className = document.body.className.replace(/theme-\w+/g, '').trim();
+  document.body.className = document.body.className.replace(/theme-[a-z0-9-]+/gi, '').trim();
   if (currentTheme !== 'light') document.body.classList.add('theme-' + currentTheme);
   const t = THEMES.find(x => x.id === currentTheme);
   document.getElementById('themeToggle').textContent = t ? t.icon : '☀️';
@@ -123,7 +124,8 @@ async function persist() { await window.api.saveData(data); }
 // (the same getSetting/saveSetting store main.js uses); the theme keeps its
 // existing localStorage key so nothing about the old toggles changes.
 function applyAppearanceSettings() {
-  document.body.classList.toggle('glass-on', data.settings.glassEffect !== false);
+  applyLiquidGlassSettings();
+  document.body.classList.toggle('glass-on', data.settings.glassEffect !== false || currentTheme === 'liquid-glass');
   document.body.classList.toggle('reduce-motion', !!data.settings.reduceMotion);
   _tickerPaused = !!data.settings.reduceMotion || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   applyInAppTickerVisibility();
@@ -160,6 +162,85 @@ async function syncSettingsPanel() {
   try { if (window.api.getPomodoroSettings) pomoSettings = await window.api.getPomodoroSettings(); } catch (e) {}
   const mode = (pomoSettings && pomoSettings.pomodoroDefaultMode === 'expanded') ? 'expanded' : 'mini';
   document.querySelectorAll('#setPomoDefaultMode .settings-seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  syncLiquidGlassPanel();
+}
+
+// --- Liquid Glass customization ---
+// Stored in the existing data.settings store (same persistence as every
+// other setting; the theme itself keeps the existing localStorage key).
+// Values are clamped here so a hand-edited store can never make the UI
+// unreadable or blur-heavy: blur is capped at 18px and only static panels
+// use it (see styles.css), opacity stays within a readable band.
+const LIQUID_GLASS_DEFAULTS = { transparency: 84, blur: 18, reflection: 60, border: 38, ambient: 50, background: 'aurora' };
+function _lgClamp(v, lo, hi, fallback) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+}
+function getLiquidGlassSettings() {
+  const raw = (data.settings && data.settings.liquidGlass) || {};
+  const backgrounds = ['aurora', 'deep', 'sunset', 'mist'];
+  return {
+    transparency: _lgClamp(raw.transparency, 55, 94, LIQUID_GLASS_DEFAULTS.transparency),
+    blur: _lgClamp(raw.blur, 0, 18, LIQUID_GLASS_DEFAULTS.blur),
+    reflection: _lgClamp(raw.reflection, 0, 100, LIQUID_GLASS_DEFAULTS.reflection),
+    border: _lgClamp(raw.border, 8, 80, LIQUID_GLASS_DEFAULTS.border),
+    ambient: _lgClamp(raw.ambient, 0, 100, LIQUID_GLASS_DEFAULTS.ambient),
+    background: backgrounds.includes(raw.background) ? raw.background : LIQUID_GLASS_DEFAULTS.background,
+  };
+}
+function applyLiquidGlassSettings() {
+  const s = getLiquidGlassSettings();
+  const b = document.body;
+  b.style.setProperty('--lg-opacity', ((100 - s.transparency) / 100).toFixed(3));
+  b.style.setProperty('--lg-blur-px', s.blur + 'px');
+  b.style.setProperty('--lg-reflect', (s.reflection / 100).toFixed(3));
+  b.style.setProperty('--lg-border-a', (s.border / 100).toFixed(3));
+  b.style.setProperty('--lg-ambient', (s.ambient / 100).toFixed(3));
+  b.dataset.lgBackground = s.background;
+  b.classList.toggle('lg-ambient-off', s.ambient === 0);
+}
+function syncLiquidGlassPanel() {
+  const s = getLiquidGlassSettings();
+  const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+  const setVal = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  set('lgTransparency', s.transparency); setVal('lgTransparencyVal', s.transparency + '%');
+  set('lgBlur', s.blur); setVal('lgBlurVal', s.blur + 'px');
+  set('lgReflection', s.reflection); setVal('lgReflectionVal', s.reflection + '%');
+  set('lgBorder', s.border); setVal('lgBorderVal', s.border + '%');
+  set('lgAmbient', s.ambient); setVal('lgAmbientVal', s.ambient + '%');
+  set('lgBackground', s.background);
+}
+function bindLiquidGlassControls() {
+  const ranges = [
+    ['lgTransparency', 'transparency', (v) => v + '%'],
+    ['lgBlur', 'blur', (v) => v + 'px'],
+    ['lgReflection', 'reflection', (v) => v + '%'],
+    ['lgBorder', 'border', (v) => v + '%'],
+    ['lgAmbient', 'ambient', (v) => v + '%'],
+  ];
+  ranges.forEach(([id, key, fmt]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', function () {
+      if (!data.settings.liquidGlass) data.settings.liquidGlass = {};
+      data.settings.liquidGlass[key] = Number(this.value);
+      const valEl = document.getElementById(id + 'Val');
+      if (valEl) valEl.textContent = fmt(this.value);
+      applyLiquidGlassSettings();
+    });
+    el.addEventListener('change', async function () {
+      await persist();
+      showToast('Liquid Glass settings saved', '🫧');
+    });
+  });
+  const bg = document.getElementById('lgBackground');
+  if (bg) bg.addEventListener('change', async function () {
+    if (!data.settings.liquidGlass) data.settings.liquidGlass = {};
+    data.settings.liquidGlass.background = this.value;
+    applyLiquidGlassSettings();
+    await persist();
+    showToast('Liquid Glass background saved', '🫧');
+  });
 }
 async function savePomodoroWindowSettings(patch) {
   // Partial patch only: main merges it into pomodoroSettings, so the setup
@@ -1073,6 +1154,7 @@ function bindEvents() {
   document.getElementById('pipBtn').addEventListener('click', pipToggle);
   document.getElementById('pomoFloatBtn').addEventListener('click', pomodoroToggle);
   document.getElementById('settingsBtn').addEventListener('click', openSettings);
+  bindLiquidGlassControls();
   document.getElementById('setShowTicker').addEventListener('change', async function () {
     data.settings.showInAppTicker = this.checked;
     applyInAppTickerVisibility();
