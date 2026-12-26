@@ -1297,6 +1297,8 @@ if(KIND==="pip"){
 
   var taskSelect = document.getElementById('taskSelect');
   var lastTaskQuery = 0;
+  refreshTaskList();
+  setInterval(refreshTaskList, 15000); // keep the picker current as todos change
   function selTaskId() {
     var v = taskSelect.value;
     if (!v) return undefined;
