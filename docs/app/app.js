@@ -105,7 +105,11 @@ function applyTheme() {
   document.getElementById('themeToggle').textContent = t ? t.icon : '☀️';
   document.getElementById('themeToggle').title = t ? t.label : 'Light';
   applyLiquidGlassSettings();
-  if (pipActive) window.api.updatePipTheme(currentTheme);
+  // Always notify the web shim (not only while the pop-out is open): it
+  // remembers the latest theme and posts it to the PiP/Pomodoro frames when
+  // they are created later, so a frame opened after a theme change starts
+  // in the right theme instead of the initial light one.
+  window.api.updatePipTheme(currentTheme);
 }
 function toggleTheme() {
   const idx = THEMES.findIndex(t => t.id === currentTheme);
