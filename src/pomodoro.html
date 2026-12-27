@@ -438,6 +438,22 @@ body.is-break .exp-btn.primary { background: var(--break); }
 .prof-name { font-size: 12px; font-weight: 600; }
 .prof-len { font-size: 10px; color: var(--muted); }
 .prof-row.active .prof-len { color: var(--chip-active-text, #fff); opacity: .8; }
+.prof-main { min-width: 0; flex: 1; }
+.prof-head-line { display: flex; align-items: center; gap: 6px; }
+.prof-badge { font-size: 9px; font-weight: 700; padding: 1px 6px; border-radius: 8px; background: var(--focus); color: #fff; }
+.prof-sub { font-size: 10px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prof-btn { flex: none; padding: 3px 10px; font-size: 10px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: inherit; cursor: pointer; font-family: inherit; }
+.prof-btn:hover { background: var(--chip); }
+.prof-btn.primary { background: var(--focus); border-color: var(--focus); color: #fff; }
+.prof-edit { padding: 8px 10px; border-radius: 10px; background: var(--chip); cursor: default; }
+.pe-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; margin-bottom: 5px; }
+.pe-row input { width: 140px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: inherit; font-size: 11px; }
+.pe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; margin-bottom: 5px; }
+.pe-grid label { display: flex; flex-direction: column; font-size: 9px; color: var(--muted); gap: 2px; }
+.pe-grid input { padding: 3px 6px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: inherit; font-size: 11px; width: 100%; box-sizing: border-box; }
+.pe-note { font-size: 10px; color: var(--muted); margin-left: 6px; }
+.prof-actions { display: flex; gap: 4px; margin-top: 6px; }
+.prof-actions .prof-btn { flex: 1; padding: 5px 8px; }
 .target-bar { height: 8px; background: var(--track); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
 .target-fill { height: 100%; background: var(--focus); border-radius: 999px; transition: width 0.4s ease; }
 body.is-break .target-fill { background: var(--break); }
@@ -1179,20 +1195,150 @@ body.is-break .target-fill { background: var(--break); }
     }]).then(refreshAll);
   }
 
-  function renderProfiles() {
-    if (!fullState || !fullState.profiles) return;
-    const list = document.getElementById('profList');
-    if (!list) return;
-    list.innerHTML = '';
-    fullState.profiles.forEach(function (p) {
-      const row = document.createElement('div');
-      row.className = 'prof-row' + (p.id === fullState.activeProfileId ? ' active' : '');
-      row.innerHTML = '<span class="prof-name">' + esc(p.name) + '</span>' +
-        '<span class="prof-len">' + p.focusMinutes + ' / ' + p.shortBreakMinutes + ' min</span>';
-      row.addEventListener('click', function () { switchProfile(p); });
-      list.appendChild(row);
-    });
+  // Profiles: list, inline edit, switch. The render is sig-gated because the
+  // engine pushes state a few times a second: rebuilding every tick would
+  // replace inputs under the pointer and wipe half-typed edits. The draft is
+  // captured fresh on every render, only while an editor actually exists
+  // (mirrors the web page's 3274faf fixes for the same three sequencing bugs).
+  var profEditId = null;
+  var profDraft = null;
+  var profSig = '';
+  var profKnownIds = null;
+  function profSummaryTxt(p) {
+    return p.focusMinutes + ' / ' + p.shortBreakMinutes + ' min \u00b7 long every ' + p.longBreakEvery +
+      ' \u00b7 ' + (p.dailyTargetMinutes ? p.dailyTargetMinutes + ' min target' : 'no target') +
+      ' \u00b7 ' + (p.autoCycle ? 'auto-cycle' : 'manual');
   }
+  function profSigOf() {
+    if (!fullState) return '';
+    var parts = [fullState.activeProfileId || '', fullState.pendingProfileSwitch || ''];
+    const list = fullState.profiles || [];
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      parts.push(p.id + ':' + p.name + ':' + p.focusMinutes + ':' + p.shortBreakMinutes + ':' +
+        p.longBreakMinutes + ':' + p.longBreakEvery + ':' + p.dailyTargetMinutes + ':' + (p.autoCycle ? 1 : 0));
+    }
+    return parts.join('|');
+  }
+  function captureProfDraft() {
+    if (!profEditId) return null;
+    const editor = document.querySelector('#profList .prof-edit');
+    if (!editor) return null; // no editor in the DOM: nothing to carry over
+    const d = { name: '', autoCycle: true };
+    const nameEl = editor.querySelector('input[data-prof="name"]');
+    d.name = nameEl ? nameEl.value : '';
+    const keys = ['focusMinutes', 'shortBreakMinutes', 'longBreakMinutes', 'longBreakEvery', 'dailyTargetMinutes'];
+    for (let k = 0; k < keys.length; k++) {
+      const el = editor.querySelector('input[data-prof="' + keys[k] + '"]');
+      d[keys[k]] = el ? el.value : '';
+    }
+    const a = editor.querySelector('input[data-prof="autoCycle"]');
+    d.autoCycle = a ? a.checked : true;
+    return d;
+  }
+  function renderProfiles(force) {
+    if (!fullState || !fullState.profiles) return;
+    const listEl = document.getElementById('profList');
+    if (!listEl) return;
+    if (profEditId) { const d0 = captureProfDraft(); if (d0) profDraft = d0; }
+    const sig = profSigOf();
+    if (!force && sig === profSig) return;
+    const list = fullState.profiles || [];
+    const prev = profKnownIds;
+    profKnownIds = {};
+    for (let pi = 0; pi < list.length; pi++) profKnownIds[list[pi].id] = 1;
+    // A brand-new profile (the Add row) opens straight into its editor.
+    if (prev && !profEditId) {
+      for (let ni = 0; ni < list.length; ni++) {
+        if (!prev[list[ni].id]) { profEditId = list[ni].id; profDraft = null; profSig = sig; break; }
+      }
+    }
+    const act = fullState.activeProfileId;
+    let html = '';
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      const draft = profEditId === p.id ? profDraft : null;
+      if (profEditId === p.id) {
+        const v = function (k, dflt) { return draft && draft[k] !== '' && draft[k] != null ? draft[k] : (draft ? (draft[k] || '') : dflt); };
+        html += '<div class="prof-edit">' +
+          '<label class="pe-row">Name <input type="text" data-prof="name" maxlength="40" value="' + esc(draft ? draft.name : p.name) + '"></label>' +
+          '<div class="pe-grid">' +
+          '<label>Focus (min)<input type="number" data-prof="focusMinutes" min="1" max="480" value="' + v('focusMinutes', p.focusMinutes) + '"></label>' +
+          '<label>Short break (min)<input type="number" data-prof="shortBreakMinutes" min="1" max="240" value="' + v('shortBreakMinutes', p.shortBreakMinutes) + '"></label>' +
+          '<label>Long break (min)<input type="number" data-prof="longBreakMinutes" min="1" max="480" value="' + v('longBreakMinutes', p.longBreakMinutes) + '"></label>' +
+          '<label>Long break every<input type="number" data-prof="longBreakEvery" min="1" max="24" value="' + v('longBreakEvery', p.longBreakEvery) + '"></label>' +
+          '<label>Daily target (min)<input type="number" data-prof="dailyTargetMinutes" min="0" max="1440" value="' + v('dailyTargetMinutes', p.dailyTargetMinutes || 0) + '"></label>' +
+          '</div>' +
+          '<div class="skip-breaks"><label class="switch"><input type="checkbox" data-prof="autoCycle"' + ((draft ? draft.autoCycle : p.autoCycle) ? ' checked' : '') + '><span class="slider"></span></label><span class="pe-note">Auto-cycle breaks</span></div>' +
+          '<div class="prof-actions"><button class="prof-btn primary" data-prof-act="save:' + p.id + '">Save</button>' +
+          '<button class="prof-btn" data-prof-act="cancel">Cancel</button></div></div>';
+      } else {
+        html += '<div class="prof-row' + (p.id === act ? ' active' : '') + '" data-prof-id="' + p.id + '">' +
+          '<div class="prof-main"><div class="prof-head-line"><span class="prof-name">' + esc(p.name) + '</span>' +
+          (p.id === act ? '<span class="prof-badge">Active</span>' : '') + '</div>' +
+          '<div class="prof-sub">' + esc(profSummaryTxt(p)) + '</div></div>' +
+          '<button class="prof-btn" data-prof-edit="' + p.id + '">Edit</button></div>';
+      }
+    }
+    listEl.innerHTML = html;
+    profSig = sig;
+    if (!profEditId) profDraft = null;
+  }
+  (function () {
+    const profListEl = document.getElementById('profList');
+    if (!profListEl) return;
+    profListEl.addEventListener('click', function (e) {
+      const editBtn = e.target.closest ? e.target.closest('[data-prof-edit]') : null;
+      if (editBtn) {
+        profEditId = editBtn.getAttribute('data-prof-edit');
+        profDraft = null;
+        renderProfiles(true);
+        return;
+      }
+      const actBtn = e.target.closest ? e.target.closest('[data-prof-act]') : null;
+      if (actBtn) {
+        const act = actBtn.getAttribute('data-prof-act') || '';
+        if (act === 'cancel') {
+          profEditId = null;
+          profDraft = null;
+          renderProfiles(true);
+        } else if (act.indexOf('save:') === 0) {
+          const id2 = act.slice(5);
+          const editor = document.querySelector('#profList .prof-edit');
+          const pick = function (key, lo, hi, dflt) {
+            const el = editor && editor.querySelector('input[data-prof="' + key + '"]');
+            const v = parseInt(el && el.value, 10);
+            if (isNaN(v)) v = dflt;
+            return Math.max(lo, Math.min(hi, v));
+          };
+          const patch = {
+            focusMinutes: pick('focusMinutes', 1, 480, 50),
+            shortBreakMinutes: pick('shortBreakMinutes', 1, 240, 10),
+            longBreakMinutes: pick('longBreakMinutes', 1, 480, 15),
+            longBreakEvery: pick('longBreakEvery', 1, 24, 4),
+            dailyTargetMinutes: pick('dailyTargetMinutes', 0, 1440, 0)
+          };
+          const nameEl = editor && editor.querySelector('input[data-prof="name"]');
+          const autoEl = editor && editor.querySelector('input[data-prof="autoCycle"]');
+          if (nameEl && nameEl.value.trim()) patch.name = nameEl.value.trim().slice(0, 40);
+          if (autoEl) patch.autoCycle = !!autoEl.checked;
+          // Drop the editor BEFORE the op: the state push after the save must
+          // rebuild the row list, not re-open a stale editor.
+          profEditId = null;
+          profDraft = null;
+          profSig = '';
+          eop('updateProfile', [id2, patch]).then(function () { return refreshAll(); });
+        }
+        return;
+      }
+      const row = e.target.closest ? e.target.closest('.prof-row') : null;
+      if (row && row.getAttribute('data-prof-id')) {
+        const pid = row.getAttribute('data-prof-id');
+        const p = (fullState.profiles || []).filter(function (x) { return x.id === pid; })[0];
+        switchProfile(p);
+      }
+    });
+  })();
   function switchProfile(p) {
     if (!p || !fullState || p.id === fullState.activeProfileId) return;
     eop('setActiveProfile', [p.id]).then(function (res) {
