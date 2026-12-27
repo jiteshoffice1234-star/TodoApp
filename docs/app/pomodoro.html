@@ -726,6 +726,7 @@ if(KIND==="pip"){
   <div id="historyView" class="hidden">
     <div class="setup-close" id="historyClose" title="Back">←</div>
     <div class="setup-header"><span class="mode-icon">🕘</span> History</div>
+    <div class="manual-row" style="border:none;padding:8px 16px 0"><input type="text" id="historySearch" placeholder="Search history: task, note, status…" maxlength="60" /></div>
     <div class="manual-row" style="border:none;padding:8px 16px 0"><button class="start-btn ghost" id="exportCsvBtn">⬇ Export CSV</button></div>
     <div class="manual-row" style="border:none;padding:8px 16px 0"><button class="start-btn ghost" id="printSheetBtn">🖨 Print / PDF</button></div>
     <div class="history-list" id="historyList"></div>
@@ -1719,6 +1720,12 @@ if(KIND==="pip"){
   });
   var historyClose = document.getElementById('historyClose');
   var historyList = document.getElementById('historyList');
+  var historySearchEl = document.getElementById('historySearch');
+  var historySearchQ = '';
+  historySearchEl.addEventListener('input', function () {
+    historySearchQ = historySearchEl.value.trim().toLowerCase();
+    renderHistory(lastHistoryData);
+  });
   var manualMins = document.getElementById('manualMins');
   var manualNote = document.getElementById('manualNote');
   var manualAdd = document.getElementById('manualAdd');
@@ -1821,9 +1828,16 @@ if(KIND==="pip"){
     if (!data) return;
     historyList.innerHTML = '';
     var all = (data.sessions || []).slice().sort(function (a, b) { return (b.startedAt || 0) - (a.startedAt || 0); });
-    var filtered = historyFilterTodoId ? all.filter(function (s) { return String(s.todoId) === String(historyFilterTodoId); }) : all;
-    var sessions = filtered.slice(0, historyShown);
     var titles = data.todoTitles || {};
+    var filtered = historyFilterTodoId ? all.filter(function (s) { return String(s.todoId) === String(historyFilterTodoId); }) : all;
+    if (historySearchQ) {
+      filtered = filtered.filter(function (s) {
+        var todo = s.todoId && titles[s.todoId] ? titles[s.todoId] : '';
+        var hay = (todo + ' ' + (s.note || '') + ' ' + (s.status || '') + ' ' + (s.mode || '')).toLowerCase();
+        return hay.indexOf(historySearchQ) !== -1;
+      });
+    }
+    var sessions = historySearchQ ? filtered.slice(0, 200) : filtered.slice(0, historyShown);
     if (historyFilterTodoId) {
       var chip = document.createElement('div');
       chip.className = 'h-filter';
@@ -1836,10 +1850,18 @@ if(KIND==="pip"){
         renderHistory(lastHistoryData);
       });
     }
+    if (historySearchQ) {
+      var qchip = document.createElement('div');
+      qchip.className = 'h-filter';
+      qchip.textContent = filtered.length
+        ? filtered.length + ' match' + (filtered.length === 1 ? '' : 'es') + ' for "' + historySearchQ + '"'
+        : 'No matches for "' + historySearchQ + '"';
+      historyList.appendChild(qchip);
+    }
     if (!sessions.length) {
       var empty = document.createElement('div');
       empty.className = 'h-empty';
-      empty.textContent = historyFilterTodoId ? 'No sessions for this task yet.' : 'No sessions yet. Start a focus or add a manual entry below.';
+      empty.textContent = historyFilterTodoId ? 'No sessions for this task yet.' : historySearchQ ? 'No sessions match your search.' : 'No sessions yet. Start a focus or add a manual entry below.';
       historyList.appendChild(empty);
       return;
     }
@@ -1897,7 +1919,13 @@ if(KIND==="pip"){
       }
       historyList.appendChild(row);
     });
-    if (filtered.length > sessions.length) {
+    if (historySearchQ && filtered.length > 200) {
+      var cap = document.createElement('div');
+      cap.className = 'h-empty';
+      cap.textContent = 'Showing first 200 of ' + filtered.length + ' matches. Refine your search.';
+      historyList.appendChild(cap);
+    }
+    if (!historySearchQ && filtered.length > sessions.length) {
       var older = document.createElement('div');
       older.className = 'h-empty';
       older.style.cursor = 'pointer';
@@ -1917,6 +1945,8 @@ if(KIND==="pip"){
   }
   function showHistory() {
     editingId = null;
+    historySearchEl.value = '';
+    historySearchQ = '';
     setupView.classList.add('hidden');
     historyView.classList.remove('hidden');
     refreshHistory(0);
