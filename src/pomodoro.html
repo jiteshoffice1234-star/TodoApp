@@ -548,6 +548,7 @@ body.is-break .target-fill { background: var(--break); }
       <div id="pillLabel">Focus</div>
     </div>
     <button class="pill-btn" id="pillPlay" title="Pause/Resume">⏸</button>
+    <button class="pill-btn pill-extra" id="pillFinish" title="Finish now, time is recorded (F)">⏹</button>
     <button class="pill-btn pill-extra" id="pillSkip" title="Skip to next">⏭</button>
     <button class="pill-btn pill-extra" id="pillDistraction" title="Log a distraction — counts on this focus" style="display:none">😤</button>
     <button class="pill-btn pill-extra" id="pillExpand" title="Expand panel">▣</button>
@@ -636,6 +637,7 @@ body.is-break .target-fill { background: var(--break); }
   const pillSkip = document.getElementById('pillSkip');
   const pillDistraction = document.getElementById('pillDistraction');
   const pillClose = document.getElementById('pillClose');
+  const pillFinish = document.getElementById('pillFinish');
   const setupRing = document.getElementById('setupRing');
   const pillRing = document.getElementById('pillRing');
   const presetBtns = document.querySelectorAll('.preset-btn');
@@ -759,6 +761,12 @@ body.is-break .target-fill { background: var(--break); }
   pillSkip.addEventListener('click', (e) => {
     e.stopPropagation();
     api.sendCommand('skip');
+  });
+
+  // Finish now: complete the running phase early, real elapsed recorded (web pill parity).
+  pillFinish.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (fullState && fullState.mode) { eop('finish').then(refreshAll); }
   });
   pillDistraction.addEventListener('click', (e) => {
     e.stopPropagation();
