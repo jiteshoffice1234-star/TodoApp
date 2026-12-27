@@ -166,6 +166,7 @@ body.is-break .ring-fill { stroke: var(--break); }
   margin-bottom: 12px; -webkit-app-region: no-drag;
 }
 .session-dots .label { font-size: 10px; color: var(--muted); letter-spacing: 1px; margin-right: 4px; }
+.session-dots .dots-hint { font-size: 10px; color: var(--muted); margin-left: 8px; }
 .dot {
   width: 9px; height: 9px; border-radius: 50%;
   background: var(--ring-track); border: 1px solid var(--border);
@@ -521,6 +522,7 @@ body.is-break .target-fill { background: var(--break); }
       <span class="dot" data-dot="1"></span>
       <span class="dot" data-dot="2"></span>
       <span class="dot" data-dot="3"></span>
+      <span class="dots-hint" id="dotsHint"></span>
     </div>
 
     <div class="skip-breaks">
@@ -667,6 +669,7 @@ body.is-break .target-fill { background: var(--break); }
   let isRunning = false;
   let isBreak = false;
   let sessionCount = 0;
+  let longEvery = 4;
   let _lastSec = -1;
   let _pulseTimer = null;
   let _lastW = 0, _lastH = 0, _lastR = false;
@@ -714,6 +717,11 @@ body.is-break .target-fill { background: var(--break); }
   function setSessionDots() {
     const filled = sessionCount % 4;
     dots.forEach((d, i) => d.classList.toggle('filled', i < filled));
+    const every = longEvery || 4;
+    let k = (every - (sessionCount % every)) % every;
+    if (!k) k = every;
+    const hintEl = document.getElementById('dotsHint');
+    if (hintEl) hintEl.textContent = k === 1 ? 'next break: long' : 'long break after ' + k + ' more';
   }
 
   // ---- Events (setup) ----
@@ -797,6 +805,7 @@ body.is-break .target-fill { background: var(--break); }
     if (!state) return;
 
     sessionCount = state.sessionCount || 0;
+    longEvery = state.longBreakEvery || 4;
     setSessionDots();
 
     awaitingNeedsAction = !!state.awaiting;

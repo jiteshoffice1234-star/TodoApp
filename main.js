@@ -103,11 +103,17 @@ let pomoTodoTitle = null;
 let pomoLastNotifiedMode = undefined;
 
 function legacyPomoState() {
-  return timerAdapter.legacyState(timerEngine.getState(), {
+  const state = timerAdapter.legacyState(timerEngine.getState(), {
     skipBreaks: pomoSkipBreaks,
     todoId: pomoTodoId,
     todoTitle: pomoTodoTitle
   });
+  try {
+    const full = timerEngine.getState();
+    const prof = (full.profiles || []).find(function (p) { return p.id === full.activeProfileId; }) || (full.profiles || [])[0];
+    state.longBreakEvery = (prof && prof.longBreakEvery) || 4;
+  } catch (e) {}
+  return state;
 }
 
 // 1s heartbeat: finish phases whose target elapsed (wall-clock, so sleep and

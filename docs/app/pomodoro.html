@@ -167,6 +167,7 @@ body.is-break .ring-fill { stroke: var(--break); }
   margin-bottom: 12px; -webkit-app-region: no-drag;
 }
 .session-dots .label { font-size: 10px; color: var(--muted); letter-spacing: 1px; margin-right: 4px; }
+.session-dots .dots-hint { font-size: 10px; color: var(--muted); margin-left: 8px; }
 .dot {
   width: 9px; height: 9px; border-radius: 50%;
   background: var(--ring-track); border: 1px solid var(--border);
@@ -1025,6 +1026,13 @@ if(KIND==="pip"){
       d.className = 'dot' + (i < filled ? ' filled' : '');
       dotsBox.appendChild(d);
     }
+    var every = prof.longBreakEvery || 4;
+    var k = (every - ((s.completedFocusCount || 0) % every)) % every;
+    if (!k) k = every;
+    var hint = document.createElement('span');
+    hint.className = 'dots-hint';
+    hint.textContent = k === 1 ? 'next break: long' : 'long break after ' + k + ' more';
+    dotsBox.appendChild(hint);
   }
   function drawRing() {
     var frac = Math.min(1, (startMinutes || 50) / RING_MAX);
