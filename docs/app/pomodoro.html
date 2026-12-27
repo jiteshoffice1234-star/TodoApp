@@ -1321,6 +1321,10 @@ if(KIND==="pip"){
         var nowD = new Date();
         var d0t = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate()).getTime();
         var m0t = d0t - 29 * 86400000;
+        var dToday = 0, iD;
+        for (iD = 0; iD < sList.length; iD++) {
+          if ((sList[iD].startedAt || 0) >= d0t) dToday += (sList[iD].distractions || 0);
+        }
         var bestDayMin = 0, tot30 = 0, k;
         for (k = 0; k < pdKeys.length; k++) {
           var kp = pdKeys[k].split('-');
@@ -1342,6 +1346,7 @@ if(KIND==="pip"){
           statCell(fmtHM(Math.round((s.longestSessionMs || 0) / 60000)), 'longest') +
           statCell((c.complete || 0) + ' \u2713 \u00B7 ' + (c.interrupted || 0) + ' \u23F8', 'done / paused') +
           statCell((c.skipped || 0) + ' \u293C \u00B7 ' + (c.manual || 0) + ' \u270D', 'skipped / manual') +
+          statCell(dToday + ' \uD83D\uDE24', 'distractions today') +
           statCell(fmtHM(bestDayMin), 'best day (30d)') +
           statCell(fmtHM(Math.round(tot30 / 30)), 'avg / day (30d)') +
           '</div>' +
