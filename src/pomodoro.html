@@ -573,7 +573,10 @@ body.is-break .target-fill { background: var(--break); }
       <button class="exp-tab" data-tab="settings">Settings</button>
     <button class="exp-tab" data-tab="tasks">Tasks</button>
     </div>
-    <div class="exp-panel active" id="panel-history"></div>
+    <div id="hsearchRow" class="manual-row" style="display:none">
+        <input id="hsearchInput" placeholder="Search sessions: task, note, status" maxlength="60">
+      </div>
+      <div class="exp-panel active" id="panel-history"></div>
     <div class="exp-panel" id="panel-stats"></div>
     <div class="exp-panel" id="panel-tasks"></div>
     <div class="exp-panel" id="panel-settings">
@@ -913,6 +916,13 @@ body.is-break .target-fill { background: var(--break); }
   let sessionsList = [];
   let historyFilterTodoId = null; // task filter set by clicking a row in "Where the time went"
   let historyShown = 50; // history pagination: render 50 at a time, "show older" reveals more
+  let historySearchQ = ''; // free-text search across every session (task, note, status, mode)
+  const hsearchRow = document.getElementById('hsearchRow');
+  const hsearchInput = document.getElementById('hsearchInput');
+  if (hsearchInput) hsearchInput.addEventListener('input', function () {
+    historySearchQ = hsearchInput.value.trim().toLowerCase();
+    renderHistory();
+  });
   let hour30Data = null;
   let savedExpandedSize = null;
 
@@ -1030,15 +1040,28 @@ body.is-break .target-fill { background: var(--break); }
   function renderHistory() {
     const panel = expPanels.history;
     const all = sessionsList;
-    const list = historyFilterTodoId ? all.filter(function (s) { return String(s.todoId) === String(historyFilterTodoId); }) : all;
+    let list = historyFilterTodoId ? all.filter(function (s) { return String(s.todoId) === String(historyFilterTodoId); }) : all;
+    if (historySearchQ) {
+      list = list.filter(function (s) {
+        const t = todoList.find(function (x) { return String(x.id) === String(s.todoId); });
+        const todo = t ? t.title : '';
+        const hay = (todo + ' ' + (s.note || '') + ' ' + (s.status || '') + ' ' + (s.mode || '')).toLowerCase();
+        return hay.indexOf(historySearchQ) !== -1;
+      });
+    }
     let chip = '';
     if (historyFilterTodoId) {
       const ft = todoList.find(function (x) { return String(x.id) === String(historyFilterTodoId); });
       chip = '<div class="h-filter">Task: ' + esc(ft ? ft.title : 'unknown task') +
         ' \u00B7 <button id="hFilterClear">show all</button></div>';
     }
+    if (historySearchQ) {
+      chip += '<div class="h-filter">' + (list.length
+        ? list.length + ' match' + (list.length === 1 ? '' : 'es') + ' for "' + esc(historySearchQ) + '"'
+        : 'No matches for "' + esc(historySearchQ) + '"') + '</div>';
+    }
     if (!list.length) {
-      panel.innerHTML = chip + '<div class="empty-note">' + (historyFilterTodoId ? 'No sessions for this task yet.' : 'No sessions yet. Start a focus or add a manual entry.') + '</div>';
+      panel.innerHTML = chip + '<div class="empty-note">' + (historyFilterTodoId ? 'No sessions for this task yet.' : historySearchQ ? 'No sessions match your search.' : 'No sessions yet. Start a focus or add a manual entry.') + '</div>';
       if (historyFilterTodoId) {
         const clearBtn = panel.querySelector('#hFilterClear');
         if (clearBtn) clearBtn.addEventListener('click', function () { historyFilterTodoId = null; historyShown = 50; renderHistory(); });
@@ -1046,7 +1069,7 @@ body.is-break .target-fill { background: var(--break); }
       return;
     }
     panel.innerHTML = chip;
-    const rows = list.slice(0, historyShown); // render newest historyShown only
+    const rows = historySearchQ ? list.slice(0, 200) : list.slice(0, historyShown); // search shows matches across all sessions
     rows.forEach(function (s) {
       const emoji = s.mode === 'stopwatch' ? '\u23F1' : s.mode === 'break' ? '\u2615' : s.mode === 'manual' ? '\u270D' : '\uD83C\uDF45';
       const mins = Math.max(1, Math.round(s.elapsedMs / 60000));
@@ -1078,7 +1101,13 @@ body.is-break .target-fill { background: var(--break); }
       });
       panel.appendChild(row);
     });
-    if (list.length > rows.length) {
+    if (historySearchQ && list.length > 200) {
+      const cap = document.createElement('div');
+      cap.className = 'empty-note';
+      cap.textContent = 'Showing first 200 of ' + list.length + ' matches. Refine your search.';
+      panel.appendChild(cap);
+    }
+    if (!historySearchQ && list.length > rows.length) {
       const more = document.createElement('div');
       more.className = 'empty-note';
       more.style.cursor = 'pointer';
@@ -1539,6 +1568,7 @@ body.is-break .target-fill { background: var(--break); }
       e.stopPropagation();
       expTabs.forEach(function (x) { x.classList.toggle('active', x === t); });
       Object.keys(expPanels).forEach(function (k) { expPanels[k].classList.toggle('active', k === t.dataset.tab); });
+      if (hsearchRow) hsearchRow.style.display = t.dataset.tab === 'history' ? '' : 'none';
       if (t.dataset.tab !== 'settings') refreshAll();
     });
   });
@@ -1551,6 +1581,7 @@ body.is-break .target-fill { background: var(--break); }
     historyFilterTodoId = row.getAttribute('data-todo-id');
     historyShown = 50;
     expTabs.forEach(function (x) { x.classList.toggle('active', x.dataset.tab === 'history'); });
+    if (hsearchRow) hsearchRow.style.display = '';
     Object.keys(expPanels).forEach(function (k) { expPanels[k].classList.toggle('active', k === 'history'); });
     refreshAll();
   });
@@ -1816,6 +1847,7 @@ body.is-break .target-fill { background: var(--break); }
     } else if (keyMatches('minus', e)) {
       eop('adjustRemaining', [-5]);
     } else if (keyMatches('newEntry', e)) {
+      if (hsearchRow) hsearchRow.style.display = 'none';
       expTabs.forEach(function (x) { x.classList.toggle('active', x.dataset.tab === 'settings'); });
       Object.keys(expPanels).forEach(function (k) { expPanels[k].classList.toggle('active', k === 'settings'); });
       const mm = document.getElementById('manualMin');
