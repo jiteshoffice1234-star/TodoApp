@@ -168,6 +168,7 @@ body.is-break .ring-fill { stroke: var(--break); }
 }
 .session-dots .label { font-size: 10px; color: var(--muted); letter-spacing: 1px; margin-right: 4px; }
 .session-dots .dots-hint { font-size: 10px; color: var(--muted); margin-left: 8px; }
+.setup-today { font-size: 11px; color: var(--muted); text-align: center; margin-top: 6px; }
 .dot {
   width: 9px; height: 9px; border-radius: 50%;
   background: var(--ring-track); border: 1px solid var(--border);
@@ -672,6 +673,8 @@ if(KIND==="pip"){
 
     <div class="session-dots" id="sessionDots"></div>
 
+    <div class="setup-today" id="setupToday"></div>
+
     <div class="skip-breaks">
       <label class="switch">
         <input type="checkbox" id="autoCycle">
@@ -801,6 +804,7 @@ if(KIND==="pip"){
   var autoCycle = document.getElementById('autoCycle');
   var presetsBox = document.getElementById('presets');
   var dotsBox = document.getElementById('sessionDots');
+  var setupToday = document.getElementById('setupToday');
   var pillTimer = document.getElementById('pillTimer');
   var pillLabel = document.getElementById('pillLabel');
   var pillEmoji = document.getElementById('pillEmoji');
@@ -904,7 +908,7 @@ if(KIND==="pip"){
       case 'profile:add': engine.addProfile(c.profile || {}); break;
       case 'profile:activate': engine.setActiveProfile(c.id); break;
       case 'confirmProfile': engine.confirmProfileSwitch(!!c.ok); break;
-      case 'manual:add': engine.addManualEntry({ minutes: c.minutes, note: c.note || null }); break;
+      case 'manual:add': engine.addManualEntry({ minutes: c.minutes, note: c.note || null }); refreshTodayLine(); break;
       case 'session:update': engine.updateSession(c.id, c.patch || {}); break;
       case 'session:delete': engine.deleteSession(c.id); break;
       case 'setShortcuts': engine.setShortcuts(c.patch || {}); break;
@@ -1053,6 +1057,18 @@ if(KIND==="pip"){
     hint.textContent = k === 1 ? 'next break: long' : 'long break after ' + k + ' more';
     dotsBox.appendChild(hint);
   }
+  var _todayKey = '';
+  function refreshTodayLine() {
+    if (!setupToday) return;
+    window.pomodoroApi.query("stats").then(function (res) {
+      if (!res || !res.stats || !setupToday) return;
+      var st = res.stats;
+      var t = st.dailyTargetMinutes || 0;
+      setupToday.textContent = t
+        ? (fmtHM(st.todayMinutes) + ' / ' + fmtHM(t) + ' today')
+        : (fmtHM(st.todayMinutes) + ' today');
+    }).catch(function () {});
+  }
   function drawRing() {
     var frac = Math.min(1, (startMinutes || 50) / RING_MAX);
     setupRing.style.strokeDashoffset = String(RING_C * (1 - frac));
@@ -1114,6 +1130,9 @@ if(KIND==="pip"){
       lastPromptSig = null;
       hidePrompt();
     }
+
+    var tKey = s.state + '|' + (s.completedFocusCount || 0) + '|' + new Date().toDateString();
+    if (tKey !== _todayKey) { _todayKey = tKey; refreshTodayLine(); }
 
     if (s.state === 'idle') {
       pillView.classList.remove('active');

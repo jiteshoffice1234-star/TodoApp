@@ -167,6 +167,7 @@ body.is-break .ring-fill { stroke: var(--break); }
 }
 .session-dots .label { font-size: 10px; color: var(--muted); letter-spacing: 1px; margin-right: 4px; }
 .session-dots .dots-hint { font-size: 10px; color: var(--muted); margin-left: 8px; }
+.setup-today { font-size: 11px; color: var(--muted); text-align: center; margin-top: 6px; }
 .dot {
   width: 9px; height: 9px; border-radius: 50%;
   background: var(--ring-track); border: 1px solid var(--border);
@@ -538,6 +539,8 @@ body.theme-liquid-glass .exp-tab:hover {
       <span class="dots-hint" id="dotsHint"></span>
     </div>
 
+    <div class="setup-today" id="setupToday"></div>
+
     <div class="skip-breaks">
       <label class="switch">
         <input type="checkbox" id="skipBreaks">
@@ -647,6 +650,7 @@ body.theme-liquid-glass .exp-tab:hover {
   const skipBreaks = document.getElementById('skipBreaks');
   const pillTimer = document.getElementById('pillTimer');
   const pillLabel = document.getElementById('pillLabel');
+  const setupToday = document.getElementById('setupToday');
   const pillEmoji = document.getElementById('pillEmoji');
   const pillPlay = document.getElementById('pillPlay');
   const pillSkip = document.getElementById('pillSkip');
@@ -865,6 +869,7 @@ body.theme-liquid-glass .exp-tab:hover {
       setupView.classList.remove('hidden');
       document.body.classList.remove('is-break');
       applySize(320, 462);
+      updateSetupToday();
       return;
     }
 
@@ -996,6 +1001,14 @@ body.theme-liquid-glass .exp-tab:hover {
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function updateSetupToday() {
+    if (!setupToday) return;
+    if (!statsData) { setupToday.textContent = ''; return; }
+    var t = statsData.dailyTargetMinutes || 0;
+    setupToday.textContent = t
+      ? (fmtHM(statsData.todayMinutes) + ' / ' + fmtHM(t) + ' today')
+      : (fmtHM(statsData.todayMinutes) + ' today');
   }
   function fmtHM(min) {
     if (min >= 60) { const h = Math.floor(min / 60); return h + 'h' + (min % 60 ? ' ' + (min % 60) + 'm' : ''); }
@@ -1588,7 +1601,7 @@ body.theme-liquid-glass .exp-tab:hover {
 
   function refreshAll() {
     const p = pollOnce();
-    if (api.stats) api.stats().then(function (x) { statsData = x; if (expanded) renderStats(); });
+    if (api.stats) api.stats().then(function (x) { statsData = x; updateSetupToday(); if (expanded) renderStats(); });
     if (api.sessions) api.sessions(40).then(function (x) { sessionsList = x || []; if (expanded) renderHistory(); });
     if (api.sessions) api.sessions(100000).then(function (all) { statsSessions = all || []; hour30Data = aggHour30(statsSessions); if (expanded && statsData) renderStats(); });
     loadTodos();
