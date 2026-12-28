@@ -527,13 +527,7 @@ body.theme-liquid-glass .exp-tab:hover {
       <button class="ring-arrows" id="upBtn" title="+5 min">+</button>
     </div>
 
-    <div class="presets" id="presets">
-      <button class="preset-btn" data-mins="5">5</button>
-      <button class="preset-btn" data-mins="10">10</button>
-      <button class="preset-btn active" data-mins="25">25</button>
-      <button class="preset-btn" data-mins="45">45</button>
-      <button class="preset-btn" data-mins="60">60</button>
-    </div>
+    <div class="presets" id="presets"></div>
 
     <div class="session-dots">
       <span class="label">SESSION</span>
@@ -661,7 +655,6 @@ body.theme-liquid-glass .exp-tab:hover {
   const pillFinish = document.getElementById('pillFinish');
   const setupRing = document.getElementById('setupRing');
   const pillRing = document.getElementById('pillRing');
-  const presetBtns = document.querySelectorAll('.preset-btn');
   const dots = document.querySelectorAll('.dot');
 
   const RING_C = 565.49;   // 2*pi*90 for setup ring
@@ -719,9 +712,39 @@ body.theme-liquid-glass .exp-tab:hover {
     // Ring fill shows selectedMinutes / MAX_MIN
     const frac = Math.min(1, selectedMinutes / MAX_MIN);
     setupRing.style.strokeDashoffset = String(RING_C * (1 - frac));
-    presetBtns.forEach(b => b.classList.toggle('active', parseInt(b.dataset.mins) === selectedMinutes));
+    document.querySelectorAll('#presets .preset-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.focus) === selectedMinutes));
     popNumber();
     savePrefs();
+  }
+
+  // Saved presets render from engine state (web parity): chips show
+  // focus/break minutes, title is the preset name, active follows the
+  // selected focus minutes. Rebuilt only when the presets list changes.
+  let _lastPresetsKey = null;
+  function renderSetupPresets() {
+    const box = document.getElementById('presets');
+    if (!box) return;
+    const list = (fullState && fullState.presets) || [];
+    const key = JSON.stringify(list);
+    if (key === _lastPresetsKey) return;
+    _lastPresetsKey = key;
+    box.innerHTML = '';
+    list.forEach(function (p) {
+      const b = document.createElement('button');
+      b.className = 'preset-btn';
+      b.textContent = p.focusMinutes + '/' + p.breakMinutes;
+      b.title = p.name || (p.focusMinutes + ' min focus');
+      b.dataset.focus = p.focusMinutes;
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        // Preset minutes bypass the +/- arrows' 5..120 clamp, matching the
+        // web panel: a saved 150-minute preset starts a 150-minute focus.
+        selectedMinutes = Math.max(1, Math.min(480, parseInt(p.focusMinutes, 10) || 50));
+        updateSetup();
+      });
+      box.appendChild(b);
+    });
+    updateSetup();
   }
 
   function savePrefs() {
@@ -751,13 +774,6 @@ body.theme-liquid-glass .exp-tab:hover {
     e.preventDefault();
     setMinutes(selectedMinutes + (e.deltaY < 0 ? 5 : -5));
   }, { passive: false });
-
-  presetBtns.forEach(b => {
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setMinutes(parseInt(b.dataset.mins));
-    });
-  });
 
   skipBreaks.addEventListener('change', savePrefs);
 
@@ -904,6 +920,8 @@ body.theme-liquid-glass .exp-tab:hover {
     }
     pomodoroDefaultMode = (settings && settings.pomodoroDefaultMode === 'expanded') ? 'expanded' : 'mini';
     updateSetup();
+    // Saved presets need one full-state fetch for the setup view chips.
+    if (api.fullState) api.fullState().then(function (fs) { if (fs) { fullState = fs; renderSetupPresets(); } });
     if (pomodoroDefaultMode === 'expanded' && !expanded) openExpanded();
   });
 
@@ -1019,7 +1037,7 @@ body.theme-liquid-glass .exp-tab:hover {
     if (document.hidden) return Promise.resolve(null); // no need to poll a covered/hidden window every second
     if (!api.fullState) return Promise.resolve(null);
     return api.fullState().then(function (s) {
-      if (s) { fullState = s; renderFull(); }
+      if (s) { fullState = s; renderFull(); renderSetupPresets(); }
       return s;
     }).catch(function () { return null; });
   }
