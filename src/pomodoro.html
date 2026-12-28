@@ -689,7 +689,7 @@ body.theme-liquid-glass .exp-tab:hover {
   // "notifications and sounds" line. Fed from the main process's 1-second state
   // pushes; skip, reset and missed prompts stay silent because they carry an
   // awaiting marker. Renderer-side only: the engine stays sound-free.
-  var chimeCtx = null, chimeLastPhase = null;
+  var chimeCtx = null, chimeLastPhase = null, chimeLastRemain = null;
   var soundOn = true;
   function chimePlay(rising) {
     try {
@@ -714,10 +714,12 @@ body.theme-liquid-glass .exp-tab:hover {
   }
   function chimeCheckLegacy(st) {
     if (!st) return;
-    var prev = chimeLastPhase;
-    chimeLastPhase = st.isStopped ? 'rest' : (st.isBreak ? 'break' : 'focus');
+    var prev = chimeLastPhase, prevRem = chimeLastRemain;
+    chimeLastPhase = st.isStopped ? 'rest' : (st.isStopwatch ? 'stopwatch' : (st.isBreak ? 'break' : 'focus'));
+    chimeLastRemain = (typeof st.remainingSeconds === 'number') ? st.remainingSeconds : null;
     if (!prev || prev === chimeLastPhase) return;
     if (prev !== 'focus' && prev !== 'break') return;
+    if (prevRem != null && prevRem > 5) return; // ended early: finish/skip/switch, a user action, silent
     var cur = chimeLastPhase;
     if (cur === 'rest') {
       if (st.awaiting) return; // skip / interrupt / missed prompt: silent

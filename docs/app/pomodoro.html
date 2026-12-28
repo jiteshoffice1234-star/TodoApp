@@ -921,7 +921,7 @@ if(KIND==="pip"){
   // silent because they all carry an awaiting marker. AudioContext stays
   // suspended until a user gesture, so it is armed on the first pointer/key;
   // __pomoChimeAt is the live-verification hook.
-  var chimeCtx = null, chimeLastPhase = null;
+  var chimeCtx = null, chimeLastPhase = null, chimeLastRemain = null;
   function chimeSoundOn() { try { return localStorage.getItem('pomoSoundOn') !== '0'; } catch (e) { return true; } }
   function chimeArm() { try { if (chimeCtx && chimeCtx.state === 'suspended') chimeCtx.resume(); } catch (e) {} }
   function chimePlay(rising) {
@@ -947,10 +947,12 @@ if(KIND==="pip"){
   }
   function chimeCheck(s) {
     if (!s) return;
-    var prev = chimeLastPhase;
+    var prev = chimeLastPhase, prevRem = chimeLastRemain;
     chimeLastPhase = s.mode || 'rest';
+    chimeLastRemain = (typeof s.remainingMs === 'number') ? s.remainingMs : null;
     if (!prev || prev === chimeLastPhase) return;
     if (prev !== 'focus' && prev !== 'break') return;
+    if (prevRem != null && prevRem > 5000) return; // ended early: finish/skip/switch, a user action, silent
     var cur = chimeLastPhase;
     if (cur === 'rest') {
       if (s.awaiting) return;
