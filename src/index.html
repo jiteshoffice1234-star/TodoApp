@@ -247,12 +247,13 @@
         <div class="lg-range-row"><label class="settings-label" for="lgBorder">Border brightness <span class="lg-range-val" id="lgBorderVal">52%</span></label><input type="range" id="lgBorder" class="lg-range" min="8" max="80" step="1" /></div>
         <div class="lg-range-row"><label class="settings-label" for="lgAmbient">Ambient animation <span class="lg-range-val" id="lgAmbientVal">85%</span></label><input type="range" id="lgAmbient" class="lg-range" min="0" max="100" step="1" /></div>
         <label class="settings-label" for="lgBackground">Background style</label>
-        <select id="lgBackground" class="settings-select"><option value="aurora">Aurora (blue / violet / teal)</option><option value="deep">Deep (calm dark)</option><option value="sunset">Sunset (amber / rose)</option><option value="mist">Mist (soft slate)</option></select>
+        <select id="lgBackground" class="settings-select"><option value="glacier">Glacier (cool blue / grey)</option><option value="aurora">Aurora (blue / violet / teal)</option><option value="deep">Deep (calm dark)</option><option value="sunset">Sunset (amber / rose)</option><option value="mist">Mist (soft slate)</option></select>
         <p class="settings-hint">Tip: pick the Liquid Glass theme above, then tune it here. Blur is capped and only used on static panels — header, cards, dialogs — never on the moving ticker, so it stays smooth on weaker PCs.</p>
       </div>
     </div>
   </div>
 
   <script src="app.js"></script>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="lg-lens" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feImage href="lg-lens-map.png" result="map" preserveAspectRatio="none"/><feGaussianBlur in="map" stdDeviation="2.5" result="soft"/><feDisplacementMap in="SourceGraphic" in2="soft" scale="42" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 </body>
 </html>

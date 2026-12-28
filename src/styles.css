@@ -1826,7 +1826,7 @@ body.theme-liquid-glass .ticker-window {
 } /* no blur / no extra animation: the ticker text itself moves every frame */
 body.theme-liquid-glass .filter-chip.active, body.theme-liquid-glass .sl-chip.active,
 body.theme-liquid-glass .settings-seg-btn.active {
-  background: linear-gradient(135deg, rgba(124,199,255,0.48), rgba(139,92,246,0.34)), var(--lg-surface-strong);
+  background: linear-gradient(135deg, rgba(124,199,255,0.50), rgba(148,163,184,0.42)), var(--lg-surface-strong);
   border-color: rgba(255,255,255,calc(var(--lg-border-a) + 0.20)); color: var(--text);
 }
 body.theme-liquid-glass input, body.theme-liquid-glass select, body.theme-liquid-glass textarea {
@@ -1880,7 +1880,7 @@ body.theme-liquid-glass .sd-action-icon, body.theme-liquid-glass .sd-action-labe
 body.theme-liquid-glass .empty-state, body.theme-liquid-glass .shortcut-hint,
 body.theme-liquid-glass .timeline-view { color: var(--text-variant); }
 body.theme-liquid-glass .dash-bar { background: linear-gradient(180deg, rgba(168,220,255,0.95), rgba(56,150,248,0.75)); }
-body.theme-liquid-glass .update-progress-fill { background: linear-gradient(90deg, #7cc7ff, #8b5cf6); }
+body.theme-liquid-glass .update-progress-fill { background: linear-gradient(90deg, #7cc7ff, #60a5fa); }
 body.theme-liquid-glass .ambient-slider { accent-color: var(--primary); }
 .lg-range-row { margin: 2px 0 10px; }
 .lg-range-row .settings-label { margin-top: 0; }
@@ -1914,4 +1914,50 @@ input[type="range"].lg-range { width: 100%; accent-color: var(--primary); paddin
   body.theme-liquid-glass .quick-add-inner {
     backdrop-filter: none; -webkit-backdrop-filter: none;
   }
+}
+
+/* === Liquid Glass upgrade: glacier palette + true refraction (patterns from liquidglassdesign.com) === */
+body.theme-liquid-glass[data-lg-background="glacier"]::before {
+  background:
+    radial-gradient(980px 640px at 14% 4%, rgba(96,165,250,0.50), transparent 62%),
+    radial-gradient(880px 600px at 86% 18%, rgba(148,163,184,0.40), transparent 62%),
+    radial-gradient(780px 620px at 52% 106%, rgba(59,130,246,0.34), transparent 65%),
+    radial-gradient(560px 420px at 84% 88%, rgba(203,213,225,0.18), transparent 65%),
+    linear-gradient(160deg, #15243e 0%, #0b1424 48%, #172a4a 100%);
+  animation-duration: 34s;
+}
+/* True edge refraction: the floating glass layer itself bends the page behind
+   it via an SVG displacement map (feImage + feDisplacementMap). Engines with
+   SVG backdrop-filter support render the lens; everything else keeps the plain
+   frost from the fallback declaration above it. The lens lives on a ::before
+   glass layer, never on the text, so content stays crisp. */
+body.theme-liquid-glass .fab { background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.theme-liquid-glass .fab::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: var(--lg-sheen), var(--lg-surface-strong);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--shadow-fab), var(--lg-highlight);
+  backdrop-filter: blur(12px) saturate(175%) brightness(1.08);
+  -webkit-backdrop-filter: blur(12px) saturate(175%) brightness(1.08);
+  backdrop-filter: url(#lg-lens) blur(12px) saturate(175%) brightness(1.08);
+  -webkit-backdrop-filter: url(#lg-lens) blur(12px) saturate(175%) brightness(1.08);
+}
+/* Specular sheen sweeps across the pill as the pointer lands on it. */
+body.theme-liquid-glass .fab::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.35) 48%, rgba(255,255,255,0.08) 58%, transparent 72%);
+  transform: translateX(-130%); transition: transform 0.65s var(--ease-smooth);
+}
+body.theme-liquid-glass .fab:hover::after, body.theme-liquid-glass .fab:focus-visible::after { transform: translateX(130%); }
+/* Floating glass dock for the filter row: the tab-bar glass treatment. */
+body.theme-liquid-glass .filters {
+  background: var(--lg-sheen), var(--lg-surface);
+  border: 1px solid var(--lg-border); border-radius: 999px;
+  box-shadow: var(--lg-shadow), var(--lg-highlight);
+  backdrop-filter: var(--lg-blur-card); -webkit-backdrop-filter: var(--lg-blur-card);
+  padding: 8px 10px; margin: 2px 12px 6px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  body.theme-liquid-glass .fab::before,
+  body.theme-liquid-glass .filters { backdrop-filter: none; -webkit-backdrop-filter: none; }
 }

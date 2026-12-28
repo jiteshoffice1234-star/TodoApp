@@ -171,14 +171,14 @@ async function syncSettingsPanel() {
 // Values are clamped here so a hand-edited store can never make the UI
 // unreadable or blur-heavy: blur is capped at 18px and only static panels
 // use it (see styles.css), opacity stays within a readable band.
-const LIQUID_GLASS_DEFAULTS = { transparency: 90, blur: 12, reflection: 78, border: 52, ambient: 85, background: 'aurora' };
+const LIQUID_GLASS_DEFAULTS = { transparency: 90, blur: 12, reflection: 78, border: 52, ambient: 85, background: 'glacier' };
 function _lgClamp(v, lo, hi, fallback) {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
 }
 function getLiquidGlassSettings() {
   const raw = (data.settings && data.settings.liquidGlass) || {};
-  const backgrounds = ['aurora', 'deep', 'sunset', 'mist'];
+  const backgrounds = ['glacier', 'aurora', 'deep', 'sunset', 'mist'];
   return {
     transparency: _lgClamp(raw.transparency, 55, 94, LIQUID_GLASS_DEFAULTS.transparency),
     blur: _lgClamp(raw.blur, 0, 18, LIQUID_GLASS_DEFAULTS.blur),
