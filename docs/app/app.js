@@ -128,7 +128,7 @@ function toggleTheme() {
 // Values are clamped here so a hand-edited store can never make the UI
 // unreadable or blur-heavy: blur is capped at 18px and only static panels
 // use it (see styles.css), opacity stays within a readable band.
-const LIQUID_GLASS_DEFAULTS = { transparency: 90, blur: 12, reflection: 78, border: 52, ambient: 85, background: 'glacier' };
+const LIQUID_GLASS_DEFAULTS = { transparency: 90, blur: 12, reflection: 78, border: 52, ambient: 85, background: 'glacier', tint: 'blue', appearance: 'dark' };
 function _lgClamp(v, lo, hi, fallback) {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
@@ -136,6 +136,8 @@ function _lgClamp(v, lo, hi, fallback) {
 function getLiquidGlassSettings() {
   const raw = (data.settings && data.settings.liquidGlass) || {};
   const backgrounds = ['glacier', 'aurora', 'deep', 'sunset', 'mist'];
+  const tints = ['blue', 'cyan', 'violet', 'silver'];
+  const appearances = ['dark', 'light'];
   return {
     transparency: _lgClamp(raw.transparency, 55, 94, LIQUID_GLASS_DEFAULTS.transparency),
     blur: _lgClamp(raw.blur, 0, 18, LIQUID_GLASS_DEFAULTS.blur),
@@ -143,6 +145,8 @@ function getLiquidGlassSettings() {
     border: _lgClamp(raw.border, 8, 80, LIQUID_GLASS_DEFAULTS.border),
     ambient: _lgClamp(raw.ambient, 0, 100, LIQUID_GLASS_DEFAULTS.ambient),
     background: backgrounds.includes(raw.background) ? raw.background : LIQUID_GLASS_DEFAULTS.background,
+    tint: tints.includes(raw.tint) ? raw.tint : LIQUID_GLASS_DEFAULTS.tint,
+    appearance: appearances.includes(raw.appearance) ? raw.appearance : LIQUID_GLASS_DEFAULTS.appearance,
   };
 }
 function applyLiquidGlassSettings() {
@@ -154,6 +158,8 @@ function applyLiquidGlassSettings() {
   b.style.setProperty('--lg-border-a', (s.border / 100).toFixed(3));
   b.style.setProperty('--lg-ambient', (s.ambient / 100).toFixed(3));
   b.dataset.lgBackground = s.background;
+  b.dataset.lgTint = s.tint;
+  b.dataset.lgAppearance = s.appearance;
   b.classList.toggle('lg-ambient-off', s.ambient === 0);
   initLiquidGlassPointer();
 }
@@ -215,6 +221,8 @@ function syncLiquidGlassPanel() {
   set('lgBorder', s.border); setVal('lgBorderVal', s.border + '%');
   set('lgAmbient', s.ambient); setVal('lgAmbientVal', s.ambient + '%');
   set('lgBackground', s.background);
+  set('lgTint', s.tint);
+  set('lgAppearance', s.appearance);
 }
 function bindLiquidGlassControls() {
   const settingsBtn = document.getElementById('settingsBtn');
@@ -256,6 +264,22 @@ function bindLiquidGlassControls() {
     applyLiquidGlassSettings();
     await persist();
     showToast('Liquid Glass background saved', '🫧');
+  });
+  const tintSel = document.getElementById('lgTint');
+  if (tintSel) tintSel.addEventListener('change', async function () {
+    if (!data.settings.liquidGlass) data.settings.liquidGlass = {};
+    data.settings.liquidGlass.tint = this.value;
+    applyLiquidGlassSettings();
+    await persist();
+    showToast('Glass tint saved', '🫧');
+  });
+  const appSel = document.getElementById('lgAppearance');
+  if (appSel) appSel.addEventListener('change', async function () {
+    if (!data.settings.liquidGlass) data.settings.liquidGlass = {};
+    data.settings.liquidGlass.appearance = this.value;
+    applyLiquidGlassSettings();
+    await persist();
+    showToast('Glass appearance saved', '🫧');
   });
 }
 

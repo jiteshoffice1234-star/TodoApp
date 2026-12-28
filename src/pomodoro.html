@@ -486,6 +486,25 @@ body.is-break .target-fill { background: var(--break); }
 .exp-task { font-size: 11px; color: var(--muted); margin-top: 3px; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kbd-hint { font-size: 10px; color: var(--muted); text-align: center; padding: 6px 0 2px; }
 
+
+/* --- Liquid glass premium pass: glossy controls, press feel --- */
+body.theme-liquid-glass .start-btn {
+  background: linear-gradient(135deg, rgba(255,255,255,0.30), rgba(255,255,255,0.10) 45%, rgba(255,255,255,0.18)),
+              linear-gradient(160deg, rgba(124,199,255,0.85), rgba(56,120,248,0.75));
+  border-color: rgba(255,255,255,0.55);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--focus) 45%, transparent),
+              inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -1px 0 rgba(255,255,255,0.25);
+}
+body.theme-liquid-glass .start-btn:active, body.theme-liquid-glass .preset-btn:active,
+body.theme-liquid-glass .pill-btn:active, body.theme-liquid-glass .exp-btn:active,
+body.theme-liquid-glass .exp-tab:active, body.theme-liquid-glass .setup-close:active,
+body.theme-liquid-glass .ring-arrows:active { transform: scale(0.95); }
+body.theme-liquid-glass .preset-btn:hover, body.theme-liquid-glass .pill-btn:hover,
+body.theme-liquid-glass .exp-tab:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, rgba(255,255,255,0.30), rgba(255,255,255,0.10));
+  border-color: rgba(255,255,255,0.45);
+}
 </style>
 </head>
 <body class="theme-light">
