@@ -469,6 +469,7 @@ body.is-break .target-fill { background: var(--break); }
 .new-row { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
 .manual-row { display: flex; gap: 6px; margin-top: 10px; }
 .manual-row input { flex: 1; }
+.set-check { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: 0.85; cursor: pointer; }
 .prompt-bar {
   display: none; gap: 6px; align-items: center; padding: 8px 10px;
   border-radius: 12px; background: var(--chip); margin-bottom: 10px; flex-shrink: 0;
@@ -619,6 +620,7 @@ body.theme-liquid-glass .exp-tab:hover {
       <div class="manual-row">
         <button class="exp-btn" id="exportCsvBtn" title="Save all sessions as a CSV file">&#128229; Export CSV</button>
       </div>
+      <div class="manual-row"><label class="set-check"><input type="checkbox" id="soundChk"> Sound at phase end</label></div>
       <div class="prof-head">Profiles</div>
       <div id="profList"></div>
       <div class="manual-row">
@@ -648,6 +650,7 @@ body.theme-liquid-glass .exp-tab:hover {
   const upBtn = document.getElementById('upBtn');
   const downBtn = document.getElementById('downBtn');
   const skipBreaks = document.getElementById('skipBreaks');
+  const soundChk = document.getElementById('soundChk');
   const pillTimer = document.getElementById('pillTimer');
   const pillLabel = document.getElementById('pillLabel');
   const setupToday = document.getElementById('setupToday');
@@ -680,6 +683,51 @@ body.theme-liquid-glass .exp-tab:hover {
     setMode: () => Promise.resolve(),
     todos: () => Promise.resolve([]),
   };
+
+  // End-of-phase chime: a soft two-tone cue when a phase completes on its own
+  // (focus ends into break or rest, break ends into focus), matching the plan's
+  // "notifications and sounds" line. Fed from the main process's 1-second state
+  // pushes; skip, reset and missed prompts stay silent because they carry an
+  // awaiting marker. Renderer-side only: the engine stays sound-free.
+  var chimeCtx = null, chimeLastPhase = null;
+  var soundOn = true;
+  function chimePlay(rising) {
+    try {
+      if (!soundOn) return;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!chimeCtx) chimeCtx = new AC();
+      if (chimeCtx.state === 'suspended') { try { chimeCtx.resume(); } catch (e2) {} }
+      var t0 = chimeCtx.currentTime;
+      var seq = rising ? [660, 880] : [880, 660];
+      for (var i = 0; i < 2; i++) {
+        var o = chimeCtx.createOscillator(), g = chimeCtx.createGain();
+        o.type = 'sine'; o.frequency.value = seq[i];
+        g.gain.setValueAtTime(0.0001, t0 + i * 0.16);
+        g.gain.exponentialRampToValueAtTime(0.12, t0 + i * 0.16 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.16 + 0.24);
+        o.connect(g); g.connect(chimeCtx.destination);
+        o.start(t0 + i * 0.16); o.stop(t0 + i * 0.16 + 0.26);
+      }
+      window.__pomoChimeAt = Date.now(); // live-verification hook
+    } catch (e) {}
+  }
+  function chimeCheckLegacy(st) {
+    if (!st) return;
+    var prev = chimeLastPhase;
+    chimeLastPhase = st.isStopped ? 'rest' : (st.isBreak ? 'break' : 'focus');
+    if (!prev || prev === chimeLastPhase) return;
+    if (prev !== 'focus' && prev !== 'break') return;
+    var cur = chimeLastPhase;
+    if (cur === 'rest') {
+      if (st.awaiting) return; // skip / interrupt / missed prompt: silent
+      chimePlay(prev === 'break');
+    } else if (!st.isRunning) {
+      return; // paused handover: silent
+    } else {
+      chimePlay(cur === 'focus');
+    }
+  }
 
   let selectedMinutes = 25;
   let isRunning = false;
@@ -752,7 +800,7 @@ body.theme-liquid-glass .exp-tab:hover {
   }
 
   function savePrefs() {
-    api.saveSettings({ pomodoroMinutes: selectedMinutes, skipBreaks: skipBreaks.checked, pomodoroDefaultMode: pomodoroDefaultMode });
+    api.saveSettings({ pomodoroMinutes: selectedMinutes, skipBreaks: skipBreaks.checked, pomodoroDefaultMode: pomodoroDefaultMode, pomodoroSound: soundOn });
   }
 
   function setMinutes(m) {
@@ -780,6 +828,7 @@ body.theme-liquid-glass .exp-tab:hover {
   }, { passive: false });
 
   skipBreaks.addEventListener('change', savePrefs);
+  if (soundChk) soundChk.addEventListener('change', function () { soundOn = soundChk.checked; savePrefs(); });
 
   startBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -848,6 +897,7 @@ body.theme-liquid-glass .exp-tab:hover {
 
   api.onState((state) => {
     if (!state) return;
+    chimeCheckLegacy(state);
 
     sessionCount = state.sessionCount || 0;
     longEvery = state.longBreakEvery || 4;
@@ -922,6 +972,10 @@ body.theme-liquid-glass .exp-tab:hover {
     }
     if (settings && settings.skipBreaks !== undefined) {
       skipBreaks.checked = !!settings.skipBreaks;
+    }
+    if (settings && settings.pomodoroSound !== undefined) {
+      soundOn = !!settings.pomodoroSound;
+      if (soundChk) soundChk.checked = soundOn;
     }
     pomodoroDefaultMode = (settings && settings.pomodoroDefaultMode === 'expanded') ? 'expanded' : 'mini';
     updateSetup();

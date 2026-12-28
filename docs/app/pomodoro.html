@@ -713,6 +713,7 @@ if(KIND==="pip"){
       <label class="set-row">Long break (min) <input type="number" id="setLong" min="1" max="480"></label>
       <label class="set-row">Long break every <input type="number" id="setEvery" min="1" max="24"></label>
       <label class="set-row">Daily target (min) <input type="number" id="setTarget" min="0" max="1440"></label>
+      <label class="set-row"><input type="checkbox" id="setSound"> Sound at phase end</label>
       <button class="start-btn" id="setSave">Save settings</button>
       <div class="set-note" id="setNote"></div>
       <button class="keys-open" id="keysOpen">Keyboard shortcuts</button>
@@ -914,7 +915,54 @@ if(KIND==="pip"){
       case 'setShortcuts': engine.setShortcuts(c.patch || {}); break;
     }
   }
-  function pushState(s) { if (onStateCb && s) onStateCb(s); }
+  // End-of-phase chime: a soft two-tone cue when a phase completes on its own
+  // (focus ends into break or rest, break ends into focus). Renderer-side only:
+  // the engine stays sound-free. Skips, resets and the 2h-absence prompt stay
+  // silent because they all carry an awaiting marker. AudioContext stays
+  // suspended until a user gesture, so it is armed on the first pointer/key;
+  // __pomoChimeAt is the live-verification hook.
+  var chimeCtx = null, chimeLastPhase = null;
+  function chimeSoundOn() { try { return localStorage.getItem('pomoSoundOn') !== '0'; } catch (e) { return true; } }
+  function chimeArm() { try { if (chimeCtx && chimeCtx.state === 'suspended') chimeCtx.resume(); } catch (e) {} }
+  function chimePlay(rising) {
+    try {
+      if (!chimeSoundOn()) return;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!chimeCtx) chimeCtx = new AC();
+      if (chimeCtx.state === 'suspended') { try { chimeCtx.resume(); } catch (e2) {} }
+      var t0 = chimeCtx.currentTime;
+      var seq = rising ? [660, 880] : [880, 660];
+      for (var i = 0; i < 2; i++) {
+        var o = chimeCtx.createOscillator(), g = chimeCtx.createGain();
+        o.type = 'sine'; o.frequency.value = seq[i];
+        g.gain.setValueAtTime(0.0001, t0 + i * 0.16);
+        g.gain.exponentialRampToValueAtTime(0.12, t0 + i * 0.16 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.16 + 0.24);
+        o.connect(g); g.connect(chimeCtx.destination);
+        o.start(t0 + i * 0.16); o.stop(t0 + i * 0.16 + 0.26);
+      }
+      window.__pomoChimeAt = Date.now();
+    } catch (e) {}
+  }
+  function chimeCheck(s) {
+    if (!s) return;
+    var prev = chimeLastPhase;
+    chimeLastPhase = s.mode || 'rest';
+    if (!prev || prev === chimeLastPhase) return;
+    if (prev !== 'focus' && prev !== 'break') return;
+    var cur = chimeLastPhase;
+    if (cur === 'rest') {
+      if (s.awaiting) return;
+      chimePlay(prev === 'break');
+    } else {
+      if (!s.running) return;
+      chimePlay(cur === 'focus');
+    }
+  }
+  document.addEventListener('pointerdown', chimeArm, true);
+  document.addEventListener('keydown', chimeArm, true);
+  function pushState(s) { if (s) chimeCheck(s); if (onStateCb && s) onStateCb(s); }
 
   var cmdBus;
   if (embedded) {
@@ -1508,6 +1556,13 @@ if(KIND==="pip"){
   var setTarget = document.getElementById('setTarget');
   var setSave = document.getElementById('setSave');
   var setNote = document.getElementById('setNote');
+  var setSound = document.getElementById('setSound');
+  if (setSound) {
+    try { setSound.checked = localStorage.getItem('pomoSoundOn') !== '0'; } catch (e) { setSound.checked = true; }
+    setSound.addEventListener('change', function () {
+      try { localStorage.setItem('pomoSoundOn', setSound.checked ? '1' : '0'); } catch (e) {}
+    });
+  }
   function showSettings() {
     var c = (st && st.config) || {};
     setFocus.value = c.focusMinutes != null ? c.focusMinutes : 50;
@@ -1516,6 +1571,7 @@ if(KIND==="pip"){
     setEvery.value = c.longBreakEvery != null ? c.longBreakEvery : 4;
     setTarget.value = c.dailyTargetMinutes != null ? c.dailyTargetMinutes : 720;
     setNote.textContent = '';
+    try { setSound.checked = localStorage.getItem('pomoSoundOn') !== '0'; } catch (e) { setSound.checked = true; }
     setupView.classList.add('hidden');
     settingsView.classList.remove('hidden');
   }
