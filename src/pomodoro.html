@@ -620,7 +620,7 @@ body.theme-liquid-glass .exp-tab:hover {
       <div class="manual-row">
         <button class="exp-btn" id="exportCsvBtn" title="Save all sessions as a CSV file">&#128229; Export CSV</button>
       </div>
-      <div class="manual-row"><label class="set-check"><input type="checkbox" id="soundChk"> Sound at phase end</label></div>
+      <div class="manual-row"><label class="set-check"><input type="checkbox" id="soundChk"> Sound: heads-up + end chime</label></div>
       <div class="prof-head">Profiles</div>
       <div id="profList"></div>
       <div class="manual-row">
@@ -712,11 +712,35 @@ body.theme-liquid-glass .exp-tab:hover {
       window.__pomoChimeAt = Date.now(); // live-verification hook
     } catch (e) {}
   }
+  // 10-second heads-up: one soft tone when a running focus or break crosses
+  // its last-10-seconds line, same sound toggle governs it, crossing-based so
+  // skip, finish and pause never fire it. __pomoWarnAt is the live hook.
+  function chimeWarn() {
+    try {
+      if (!soundOn) return;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!chimeCtx) chimeCtx = new AC();
+      if (chimeCtx.state === 'suspended') { try { chimeCtx.resume(); } catch (e2) {} }
+      var t0 = chimeCtx.currentTime;
+      var o = chimeCtx.createOscillator(), g = chimeCtx.createGain();
+      o.type = 'sine'; o.frequency.value = 523.25;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.07, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+      o.connect(g); g.connect(chimeCtx.destination);
+      o.start(t0); o.stop(t0 + 0.2);
+      window.__pomoWarnAt = Date.now(); // live-verification hook
+    } catch (e) {}
+  }
   function chimeCheckLegacy(st) {
     if (!st) return;
     var prev = chimeLastPhase, prevRem = chimeLastRemain;
     chimeLastPhase = st.isStopped ? 'rest' : (st.isStopwatch ? 'stopwatch' : (st.isBreak ? 'break' : 'focus'));
     chimeLastRemain = (typeof st.remainingSeconds === 'number') ? st.remainingSeconds : null;
+    if (chimeLastRemain != null && prevRem != null && st.isRunning &&
+        (chimeLastPhase === 'focus' || chimeLastPhase === 'break') &&
+        prevRem > 10 && chimeLastRemain <= 10) chimeWarn();
     if (!prev || prev === chimeLastPhase) return;
     if (prev !== 'focus' && prev !== 'break') return;
     if (prevRem != null && prevRem > 5) return; // ended early: finish/skip/switch, a user action, silent
