@@ -233,7 +233,7 @@ function openPipWindow() {
   pipWindow = new BrowserWindow({
     width: 500, height: 44, minWidth: 150, minHeight: 30, resizable: true, frame: false, alwaysOnTop: true,
     show: false,
-    skipTaskbar: true, backgroundColor: '#1a1a1a',
+    skipTaskbar: true, transparent: true, hasShadow: false,
     webPreferences: {
       preload: path.join(__dirname, 'pip_preload.js'),
       contextIsolation: true,

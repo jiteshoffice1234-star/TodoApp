@@ -43,8 +43,8 @@ function confirmDelete(msg){ return Promise.resolve(window.confirm(msg)); }
 // ---- floating window helper (in-page, draggable) ----
 var css=document.createElement("style");
 css.textContent=
-  ".fx-win{position:fixed;z-index:2147483000;box-shadow:0 10px 34px rgba(0,0,0,.5);border-radius:12px;overflow:hidden;background:#10131a}" +
-  ".fx-bar{height:16px;background:#1c2230;color:#9aa4b8;font:10px/16px system-ui,sans-serif;padding:0 8px;cursor:move;user-select:none;white-space:nowrap;overflow:hidden}" +
+  ".fx-win{position:fixed;z-index:2147483000;border-radius:12px;overflow:hidden;background:transparent}" +
+  ".fx-bar{height:16px;background:transparent;color:#9aa4b8;font:10px/16px system-ui,sans-serif;padding:0 8px;cursor:move;user-select:none;white-space:nowrap;overflow:hidden}" +
   ".fx-win iframe{border:0;display:block;background:transparent}";
 document.head.appendChild(css);
 
