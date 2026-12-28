@@ -551,7 +551,7 @@ body.is-break .target-fill { background: var(--break); }
     </div>
     <button class="pill-btn" id="pillPlay" title="Pause/Resume">⏸</button>
     <button class="pill-btn pill-extra" id="pillFinish" title="Finish now, time is recorded (F)">⏹</button>
-    <button class="pill-btn pill-extra" id="pillSkip" title="Skip to next">⏭</button>
+    <button class="pill-btn pill-extra" id="pillSkip" title="Skip — records the time and asks what next (S)">⏭</button>
     <button class="pill-btn pill-extra" id="pillDistraction" title="Log a distraction — counts on this focus" style="display:none">😤</button>
     <button class="pill-btn pill-extra" id="pillExpand" title="Expand panel">▣</button>
     <button class="pill-btn pill-extra" id="pillClose" title="Stop & close">✕</button>
@@ -768,7 +768,12 @@ body.is-break .target-fill { background: var(--break); }
   });
   pillSkip.addEventListener('click', (e) => {
     e.stopPropagation();
-    api.sendCommand('skip');
+    // Web pill parity: skip records the time and asks what next, in both modes.
+    // Break skip asks start-next-focus / stay-paused; focus skip goes through the
+    // engine's interrupt prompt (continue / break / reset) instead of finishing
+    // the phase silently.
+    if (fullState && fullState.mode === 'break') { eop('skipBreak').then(refreshAll); }
+    else if (fullState && fullState.mode) { eop('reset').then(refreshAll); }
   });
 
   // Finish now: complete the running phase early, real elapsed recorded (web pill parity).
@@ -782,8 +787,9 @@ body.is-break .target-fill { background: var(--break); }
   });
   pillClose.addEventListener('click', (e) => {
     e.stopPropagation();
-    api.sendCommand('stop');
-    api.closePomodoro();
+    // Record first (the engine asks what next when the panel reopens), then close.
+    // The old path also auto-resolved the prompt as abandoned; now the question survives.
+    eop('reset').then(function () { api.closePomodoro(); });
   });
 
   // Right-click no longer closes the pill: accidental right-clicks were a
@@ -1862,9 +1868,10 @@ body.is-break .target-fill { background: var(--break); }
       else if (!setupView.classList.contains('hidden')) { startBtn.click(); }
       else { withSwitchConfirm(function () { eop('startFocus', [{}]).then(refreshAll); }, 'Start focus?'); }
     } else if (keyMatches('reset', e)) {
-      api.sendCommand('reset');
+      eop('reset').then(refreshAll); // records + asks, web parity
     } else if (keyMatches('skip', e)) {
-      api.sendCommand('skip');
+      if (fullState && fullState.mode === 'break') { eop('skipBreak').then(refreshAll); }
+      else if (fullState && fullState.mode) { eop('reset').then(refreshAll); }
     } else if (keyMatches('finish', e)) {
       if (fullState && fullState.mode) { eop('finish').then(refreshAll); }
     } else if (keyMatches('plus', e)) {
