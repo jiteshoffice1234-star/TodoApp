@@ -2040,3 +2040,6 @@ body.theme-liquid-glass[data-lg-appearance="light"] .ticker-window { background:
   body.theme-liquid-glass .quick-add-inner::before { backdrop-filter: none; -webkit-backdrop-filter: none; }
   body.theme-liquid-glass .modal-overlay { backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
+
+/* Phase 2 fix: keep the keyboard hint from colliding with the empty state */
+body:has(.empty-state) .shortcut-hint { display: none; }
