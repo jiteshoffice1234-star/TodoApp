@@ -714,6 +714,7 @@ if(KIND==="pip"){
       <label class="set-row">Long break every <input type="number" id="setEvery" min="1" max="24"></label>
       <label class="set-row">Daily target (min) <input type="number" id="setTarget" min="0" max="1440"></label>
       <label class="set-row"><input type="checkbox" id="setSound"> Sound: heads-up + end chime</label>
+      <div class="set-row">Preview sounds <span style="display:flex;gap:8px;"><button class="keys-btn" type="button" id="setWarnPreview">Heads-up</button><button class="keys-btn" type="button" id="setChimePreview">End chime</button></span></div>
       <button class="start-btn" id="setSave">Save settings</button>
       <div class="set-note" id="setNote"></div>
       <button class="keys-open" id="keysOpen">Keyboard shortcuts</button>
@@ -924,9 +925,9 @@ if(KIND==="pip"){
   var chimeCtx = null, chimeLastPhase = null, chimeLastRemain = null;
   function chimeSoundOn() { try { return localStorage.getItem('pomoSoundOn') !== '0'; } catch (e) { return true; } }
   function chimeArm() { try { if (chimeCtx && chimeCtx.state === 'suspended') chimeCtx.resume(); } catch (e) {} }
-  function chimePlay(rising) {
+  function chimePlay(rising, force) {
     try {
-      if (!chimeSoundOn()) return;
+      if (!force && !chimeSoundOn()) return;
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!chimeCtx) chimeCtx = new AC();
@@ -949,9 +950,9 @@ if(KIND==="pip"){
   // crosses its last-10-seconds line, so a phase end never lands unannounced.
   // Governed by the same sound toggle; crossing-based, so a skip, a finish or
   // a pause can never fire it. __pomoWarnAt is the live-verification hook.
-  function chimeWarn() {
+  function chimeWarn(force) {
     try {
-      if (!chimeSoundOn()) return;
+      if (!force && !chimeSoundOn()) return;
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!chimeCtx) chimeCtx = new AC();
@@ -1590,6 +1591,10 @@ if(KIND==="pip"){
       try { localStorage.setItem('pomoSoundOn', setSound.checked ? '1' : '0'); } catch (e) {}
     });
   }
+  var setWarnPreview = document.getElementById('setWarnPreview');
+  var setChimePreview = document.getElementById('setChimePreview');
+  if (setWarnPreview) setWarnPreview.addEventListener('click', function () { chimeWarn(true); });
+  if (setChimePreview) setChimePreview.addEventListener('click', function () { chimePlay(true, true); });
   function showSettings() {
     var c = (st && st.config) || {};
     setFocus.value = c.focusMinutes != null ? c.focusMinutes : 50;

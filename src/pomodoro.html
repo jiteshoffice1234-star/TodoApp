@@ -621,6 +621,7 @@ body.theme-liquid-glass .exp-tab:hover {
         <button class="exp-btn" id="exportCsvBtn" title="Save all sessions as a CSV file">&#128229; Export CSV</button>
       </div>
       <div class="manual-row"><label class="set-check"><input type="checkbox" id="soundChk"> Sound: heads-up + end chime</label></div>
+      <div class="manual-row"><button class="exp-btn" type="button" id="warnPreviewBtn">Preview heads-up</button><button class="exp-btn" type="button" id="chimePreviewBtn">Preview end chime</button></div>
       <div class="manual-row"><label class="set-check"><input type="checkbox" id="onTopChk"> Keep panel on top</label></div>
       <div class="prof-head">Profiles</div>
       <div id="profList"></div>
@@ -694,9 +695,9 @@ body.theme-liquid-glass .exp-tab:hover {
   var chimeCtx = null, chimeLastPhase = null, chimeLastRemain = null;
   var soundOn = true;
   var onTop = true;
-  function chimePlay(rising) {
+  function chimePlay(rising, force) {
     try {
-      if (!soundOn) return;
+      if (!force && !soundOn) return;
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!chimeCtx) chimeCtx = new AC();
@@ -718,9 +719,9 @@ body.theme-liquid-glass .exp-tab:hover {
   // 10-second heads-up: one soft tone when a running focus or break crosses
   // its last-10-seconds line, same sound toggle governs it, crossing-based so
   // skip, finish and pause never fire it. __pomoWarnAt is the live hook.
-  function chimeWarn() {
+  function chimeWarn(force) {
     try {
-      if (!soundOn) return;
+      if (!force && !soundOn) return;
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!chimeCtx) chimeCtx = new AC();
@@ -858,6 +859,10 @@ body.theme-liquid-glass .exp-tab:hover {
 
   skipBreaks.addEventListener('change', savePrefs);
   if (soundChk) soundChk.addEventListener('change', function () { soundOn = soundChk.checked; savePrefs(); });
+  var warnPreviewBtn = document.getElementById('warnPreviewBtn');
+  var chimePreviewBtn = document.getElementById('chimePreviewBtn');
+  if (warnPreviewBtn) warnPreviewBtn.addEventListener('click', function () { chimeWarn(true); });
+  if (chimePreviewBtn) chimePreviewBtn.addEventListener('click', function () { chimePlay(true, true); });
   if (onTopChk) onTopChk.addEventListener('change', function () {
     onTop = onTopChk.checked;
     // Save first, then ask the main process to re-apply the pin state, so
