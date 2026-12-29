@@ -621,6 +621,7 @@ body.theme-liquid-glass .exp-tab:hover {
         <button class="exp-btn" id="exportCsvBtn" title="Save all sessions as a CSV file">&#128229; Export CSV</button>
       </div>
       <div class="manual-row"><label class="set-check"><input type="checkbox" id="soundChk"> Sound: heads-up + end chime</label></div>
+      <div class="manual-row"><label class="set-check"><input type="checkbox" id="onTopChk"> Keep panel on top</label></div>
       <div class="prof-head">Profiles</div>
       <div id="profList"></div>
       <div class="manual-row">
@@ -651,6 +652,7 @@ body.theme-liquid-glass .exp-tab:hover {
   const downBtn = document.getElementById('downBtn');
   const skipBreaks = document.getElementById('skipBreaks');
   const soundChk = document.getElementById('soundChk');
+  const onTopChk = document.getElementById('onTopChk');
   const pillTimer = document.getElementById('pillTimer');
   const pillLabel = document.getElementById('pillLabel');
   const setupToday = document.getElementById('setupToday');
@@ -691,6 +693,7 @@ body.theme-liquid-glass .exp-tab:hover {
   // awaiting marker. Renderer-side only: the engine stays sound-free.
   var chimeCtx = null, chimeLastPhase = null, chimeLastRemain = null;
   var soundOn = true;
+  var onTop = true;
   function chimePlay(rising) {
     try {
       if (!soundOn) return;
@@ -826,7 +829,7 @@ body.theme-liquid-glass .exp-tab:hover {
   }
 
   function savePrefs() {
-    api.saveSettings({ pomodoroMinutes: selectedMinutes, skipBreaks: skipBreaks.checked, pomodoroDefaultMode: pomodoroDefaultMode, pomodoroSound: soundOn });
+    return api.saveSettings({ pomodoroMinutes: selectedMinutes, skipBreaks: skipBreaks.checked, pomodoroDefaultMode: pomodoroDefaultMode, pomodoroSound: soundOn, pomodoroExpandedOnTop: onTop });
   }
 
   function setMinutes(m) {
@@ -855,6 +858,12 @@ body.theme-liquid-glass .exp-tab:hover {
 
   skipBreaks.addEventListener('change', savePrefs);
   if (soundChk) soundChk.addEventListener('change', function () { soundOn = soundChk.checked; savePrefs(); });
+  if (onTopChk) onTopChk.addEventListener('change', function () {
+    onTop = onTopChk.checked;
+    // Save first, then ask the main process to re-apply the pin state, so
+    // the setting it reads is the one just saved.
+    Promise.resolve(savePrefs()).then(function () { if (api.setMode) api.setMode('expanded'); });
+  });
 
   startBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1003,6 +1012,10 @@ body.theme-liquid-glass .exp-tab:hover {
       soundOn = !!settings.pomodoroSound;
       if (soundChk) soundChk.checked = soundOn;
     }
+    if (settings && settings.pomodoroExpandedOnTop !== undefined) {
+      onTop = !!settings.pomodoroExpandedOnTop;
+    }
+    if (onTopChk) onTopChk.checked = onTop;
     pomodoroDefaultMode = (settings && settings.pomodoroDefaultMode === 'expanded') ? 'expanded' : 'mini';
     updateSetup();
     // Saved presets need one full-state fetch for the setup view chips.

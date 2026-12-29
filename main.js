@@ -182,6 +182,30 @@ function clampToWorkArea(win) {
   }
 }
 
+function pomodoroOnTopFor(resizable) {
+  // Always-on-top policy: compact modes (mini/setup pill) stay pinned. The
+  // expanded panel keeps its pin by default (releasing it made the panel sink
+  // behind other windows and read as "the Pomodoro disappeared"), but the
+  // user can unpin it from the panel's Settings view.
+  if (!resizable) return true;
+  try {
+    const s = getSetting('pomodoroSettings') || {};
+    return s.pomodoroExpandedOnTop !== false;
+  } catch (e) {
+    return true;
+  }
+}
+function applyPomodoroOnTop() {
+  if (!pomodoroWindow || pomodoroWindow.isDestroyed()) return;
+  try {
+    if (pomodoroOnTopFor(pomodoroWindow.isResizable())) {
+      pomodoroWindow.setAlwaysOnTop(true, 'screen-saver');
+    } else {
+      pomodoroWindow.setAlwaysOnTop(false);
+    }
+  } catch (e) {}
+}
+
 function pomodoroModeKeyForSize(w, h, resizable) {
   if (resizable) return 'expanded';
   return w <= 240 ? 'mini' : 'setup';
@@ -517,9 +541,9 @@ function openPomodoroWindow() {
     },
   });
   pomodoroWindow.loadFile(path.join(__dirname, 'src', 'pomodoro.html'));
-  pomodoroWindow.setAlwaysOnTop(true, 'screen-saver');
+  applyPomodoroOnTop();
   pomodoroWindow.once('ready-to-show', () => { if (pomodoroWindow && !pomodoroWindow.isDestroyed()) pomodoroWindow.show(); });
-  pomodoroWindow.on('show', () => { try { pomodoroWindow.setAlwaysOnTop(true, 'screen-saver'); } catch (e) {} });
+  pomodoroWindow.on('show', () => { applyPomodoroOnTop(); });
 
   // Restore this mode's own remembered position (mini/setup/expanded are
   // tracked separately, with the legacy single pomodoroPos as fallback), so
@@ -666,6 +690,7 @@ ipcMain.handle('pomodoro:resize', (_, width, height, resizable) => {
     pomodoroWindow.setMinimumSize(isExpanded ? 300 : w, isExpanded ? 320 : h);
     pomodoroWindow.setSize(w, h);
     pomodoroWindow.setResizable(isExpanded);
+    applyPomodoroOnTop();
     const savedPos = getPomodoroPosForMode(modeKey);
     if (Array.isArray(savedPos) && savedPos.length === 2) {
       pomodoroWindow.setPosition(Math.round(savedPos[0]), Math.round(savedPos[1]));
@@ -726,13 +751,12 @@ ipcMain.handle('pomodoro:op', (_, op, args) => {
   sendPomodoroState();
   return res === undefined ? true : res;
 });
-// Keep always-on-top in BOTH modes. Releasing it in expanded mode made the
-// panel sink behind every other window the user clicked — it read as
-// "the Pomodoro disappeared by itself".
+// Always-on-top follows the setting: compact modes stay pinned; the expanded
+// panel keeps its pin by default (releasing it made the panel sink behind
+// every other window the user clicked — it read as "the Pomodoro disappeared
+// by itself") but can be unpinned from Settings (pomodoroExpandedOnTop).
 ipcMain.handle('pomodoro:set-mode', (_, mode) => {
-  if (pomodoroWindow && !pomodoroWindow.isDestroyed()) {
-    try { pomodoroWindow.setAlwaysOnTop(true, 'screen-saver'); } catch (e) {}
-  }
+  applyPomodoroOnTop();
   return true;
 });
 
