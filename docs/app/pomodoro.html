@@ -1904,10 +1904,10 @@ if(KIND==="pip"){
         '<div class="printbar"><button onclick="window.print()">🖨 Print / Save as PDF</button></div>' +
         '<h1>🍅 Smart Timer \u2014 session history</h1>' +
         '<p class="sub">Generated ' + esc(full(Date.now())) + ' \u00b7 ' + rows.length + ' sessions \u00b7 ' + focusDone + ' completed focus \u00b7 ' + esc(fmtMin(focusMs)) + ' focus time</p>' +
-        '<table><thead><tr><th>Mode</th><th>Started</th><th>Duration</th><th>Status</th><th>Note</th></tr></thead><tbody>';
+        '<table><thead><tr><th>Mode</th><th>Started</th><th>Duration</th><th>Status</th><th>Note</th><th>Distractions</th></tr></thead><tbody>';
       rows.forEach(function (sv) {
         var info = MODE_INFO[sv.mode] || { icon: '', name: sv.mode || '' };
-        html += '<tr><td>' + esc((info.icon + ' ' + info.name).trim()) + '</td><td>' + esc(full(sv.startedAt)) + '</td><td>' + esc(fmtMin(sv.elapsedMs)) + '</td><td>' + esc(sv.status) + '</td><td>' + esc(sv.note || '') + '</td></tr>';
+        html += '<tr><td>' + esc((info.icon + ' ' + info.name).trim()) + '</td><td>' + esc(full(sv.startedAt)) + '</td><td>' + esc(fmtMin(sv.elapsedMs)) + '</td><td>' + esc(sv.status) + '</td><td>' + esc(sv.note || '') + '</td><td>' + esc(sv.distractions || 0) + '</td></tr>';
       });
       html += '</tbody></table></body></html>';
       var w = window.open('', '_blank');
