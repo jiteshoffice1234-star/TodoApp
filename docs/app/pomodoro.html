@@ -1937,7 +1937,7 @@ if(KIND==="pip"){
     return /["\n\r,]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
   }
   function buildSessionsCsv(sessions) {
-    var head = ['id', 'started_at', 'ended_at', 'mode', 'kind', 'status', 'elapsed_minutes', 'target_minutes', 'todo_id', 'note'];
+    var head = ['id', 'started_at', 'ended_at', 'mode', 'kind', 'status', 'elapsed_minutes', 'target_minutes', 'todo_id', 'note', 'distractions'];
     var lines = [head.join(',')];
     (sessions || []).forEach(function (sv) {
       lines.push([
@@ -1947,7 +1947,7 @@ if(KIND==="pip"){
         sv.mode, sv.kind || '', sv.status,
         Math.round(sv.elapsedMs / 60000),
         sv.targetMs ? Math.round(sv.targetMs / 60000) : '',
-        sv.todoId || '', sv.note || ''
+        sv.todoId || '', sv.note || '', sv.distractions || 0
       ].map(csvCell).join(','));
     });
     return lines.join('\r\n') + '\r\n';

@@ -93,7 +93,7 @@ function csvCell(v) {
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function buildSessionsCsv(sessions) {
-  const head = ['id', 'started_at', 'ended_at', 'mode', 'kind', 'status', 'elapsed_minutes', 'target_minutes', 'todo_id', 'note'];
+  const head = ['id', 'started_at', 'ended_at', 'mode', 'kind', 'status', 'elapsed_minutes', 'target_minutes', 'todo_id', 'note', 'distractions'];
   const lines = [head.join(',')];
   (sessions || []).forEach(function (s) {
     lines.push([
@@ -103,7 +103,7 @@ function buildSessionsCsv(sessions) {
       s.mode, s.kind || '', s.status,
       Math.round(s.elapsedMs / 60000),
       s.targetMs ? Math.round(s.targetMs / 60000) : '',
-      s.todoId || '', s.note || ''
+      s.todoId || '', s.note || '', s.distractions || 0
     ].map(csvCell).join(','));
   });
   return lines.join('\r\n') + '\r\n';

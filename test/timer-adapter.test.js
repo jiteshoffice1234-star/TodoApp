@@ -110,8 +110,9 @@ const sample = [
   { id: "s2", startedAt: 1700000900000, endedAt: 1700001200000, mode: "manual", kind: null, status: "manual", elapsedMs: 45 * 60000, targetMs: 0, todoId: null, note: 'has "quotes", commas' }
 ];
 const csv = buildSessionsCsv(sample);
-ok(csv.split("\r\n")[0] === "id,started_at,ended_at,mode,kind,status,elapsed_minutes,target_minutes,todo_id,note", "csv header");
-ok(csv.includes("s1,2023-11-14T22:13:20.000Z,2023-11-14T22:43:20.000Z,focus,,complete,25,25,t7,plain"), "csv row fields");
+ok(csv.split("\r\n")[0] === "id,started_at,ended_at,mode,kind,status,elapsed_minutes,target_minutes,todo_id,note,distractions", "csv header");
+ok(csv.includes("s1,2023-11-14T22:13:20.000Z,2023-11-14T22:43:20.000Z,focus,,complete,25,25,t7,plain,0"), "csv row fields");
+ok(buildSessionsCsv([{ id: "s3", startedAt: 1700000000000, status: "interrupted", mode: "focus", elapsedMs: 60000, distractions: 2 }]).includes(",2"), "csv row carries the session distraction count");
 ok(csv.includes('"has ""quotes"", commas"'), "csv escaping of quotes and commas");
 ok(csv.endsWith("\r\n"), "csv newline terminated");
 ok(csvCell(null) === "" && csvCell(5) === "5", "csvCell edge cases");
