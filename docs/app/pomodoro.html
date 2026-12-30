@@ -1010,9 +1010,18 @@ if(KIND==="pip"){
       });
       engine.load();
       setInterval(function () { engine.tick(); pushState(engine.getState()); }, 250);
-      window.addEventListener('beforeunload', function () {
+      window.addEventListener('beforeunload', function (e) {
         var s = engine.getState();
-        if (s.mode && s.running) engine.interrupt('close');
+        if (s.mode && s.running) {
+          // Close confirmation: a running phase asks before the page goes away.
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      });
+      window.addEventListener('pagehide', function (e) {
+        if (e.persisted) return; // entering the back/forward cache, not closing
+        var s = engine.getState();
+        if (s.mode && s.running) { try { engine.interrupt('close'); } catch (err) {} }
       });
     }
     cmdBus = {
