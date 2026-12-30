@@ -1362,6 +1362,36 @@ if(KIND==="pip"){
     return '<div class="hour-strip">' + cells + '</div>';
   }
 
+  function distrStrip(sessions) {
+    /* Distraction counts by local day over the last 14 days, from the
+       counts each recorded session carries. Same bar styling as the
+       7-day strip. */
+    var map = {}, cells = '', i, sv, now = new Date(), days = [], max = 1, j, d, key, n, cut;
+    cut = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13).getTime();
+    for (i = 0; i < (sessions || []).length; i++) {
+      sv = sessions[i];
+      if (!sv.distractions) continue;
+      if ((sv.startedAt || 0) < cut) continue;
+      d = new Date(sv.startedAt);
+      key = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+      map[key] = (map[key] || 0) + sv.distractions;
+    }
+    for (j = 13; j >= 0; j--) {
+      d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - j);
+      key = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+      n = map[key] || 0;
+      days.push({ lbl: 'SMTWTFS'[d.getDay()], date: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()] + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getDate(), n: n });
+      if (n > max) max = n;
+    }
+    for (j = 0; j < days.length; j++) {
+      var dy = days[j];
+      var pct = Math.round(dy.n / max * 100);
+      cells += '<div class="hour-bar' + (dy.n ? ' filled' : '') + '" title="' + dy.date + ' \u00B7 ' + dy.n + ' distraction' + (dy.n === 1 ? '' : 's') + '">' +
+        '<div class="hour-fill" style="height:' + pct + '%"></div>' +
+        '<span class="hour-lbl">' + dy.lbl + '</span></div>';
+    }
+    return '<div class="hour-strip">' + cells + '</div>';
+  }
   function monthStrip(perDay) {
     var cells = '', max = 1, i;
     var now = new Date();
@@ -1478,6 +1508,7 @@ if(KIND==="pip"){
           '<div class="stat-sub">focus last 30 days</div>' + monthStrip(s.perDay || {}) +
           '<div class="stat-sub">focus heatmap (12 weeks)</div>' + heatStrip(s.perDay || {}) +
           '<div class="stat-sub">focus by weekday (last 4 weeks)</div>' + weekStrip(s.perDay || {}) +
+          '<div class="stat-sub">distractions by day (last 14 days)</div>' + distrStrip(sList) +
           '<div class="stat-sub">where the time went</div>' + todoDist(s.byTodo || [], titles);
         var distRows = statsBody.querySelectorAll('.todo-dist[data-todo-id]');
         for (var di = 0; di < distRows.length; di++) {
