@@ -48,7 +48,7 @@ only, P = pending live check, N = cannot run in this environment (state why).
 
 ## Tasks
 31. Session attaches to an existing todo (recorded with todoId). V (Dec 18)
-32. No mid-focus task switching. E
+32. No mid-focus task switching. V (Dec 31 04:00 IST live on Pages ?v=ph4task1: selected 'CMA revision' in the setup Task select, started a 1-min focus, the running pill exposes ONLY pause/finish/distraction/skip/stop - no task control anywhere in the view; stopped and the history row reads 'Focus - 1m - interrupted today 03:59 - CMA revision', so the task chosen at start is what gets recorded; code-level: startFocus carries todoId captured from the task select at start, no mid-phase op can change it)
 
 ## Persistence and recovery
 33. Refresh/restart mid-session resumes with accumulated time. V (Dec 31 00:26 IST live on Pages ?v=ph4res1: 6-min focus started, 30s elapsed (5:22 on pill), page reloaded -> browser close-confirm raised and accepted, close record wrote the interrupted 1-min session, on-load prompt 'Focus interrupted - Recorded 1 min'; Continue focus restored the phase at 5:16 remaining and ticking (wall-clock continuity, no restart from zero); history shows the interrupted rows at today 00:24/00:25/00:26, no duplicates, elapsed time fully accounted)
