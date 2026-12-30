@@ -1018,11 +1018,13 @@ if(KIND==="pip"){
           e.returnValue = '';
         }
       });
-      window.addEventListener('pagehide', function (e) {
-        if (e.persisted) return; // entering the back/forward cache, not closing
+      function closeRecord(e) {
+        if (e && e.persisted) return; // entering the back/forward cache, not closing
         var s = engine.getState();
         if (s.mode && s.running) { try { engine.interrupt('close'); } catch (err) {} }
-      });
+      }
+      window.addEventListener('pagehide', closeRecord);
+      window.addEventListener('unload', closeRecord);
     }
     cmdBus = {
       send: function (c) { localExec(c); pushState(engine ? engine.getState() : null); },
