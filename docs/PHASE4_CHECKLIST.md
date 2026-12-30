@@ -51,7 +51,7 @@ only, P = pending live check, N = cannot run in this environment (state why).
 32. No mid-focus task switching. E
 
 ## Persistence and recovery
-33. Refresh/restart mid-session resumes with accumulated time. E
+33. Refresh/restart mid-session resumes with accumulated time. V (Dec 31 00:26 IST live on Pages ?v=ph4res1: 6-min focus started, 30s elapsed (5:22 on pill), page reloaded -> browser close-confirm raised and accepted, close record wrote the interrupted 1-min session, on-load prompt 'Focus interrupted - Recorded 1 min'; Continue focus restored the phase at 5:16 remaining and ticking (wall-clock continuity, no restart from zero); history shows the interrupted rows at today 00:24/00:25/00:26, no duplicates, elapsed time fully accounted)
 34. 2h-absence prompt on return. E
 35. Missed-transition reconciliation on load. E
 36. Old backup restores byte-for-byte; partial config + unknown keys survive. E (b952edc tests #42-45)
