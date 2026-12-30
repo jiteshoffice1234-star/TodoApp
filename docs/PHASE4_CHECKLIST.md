@@ -17,7 +17,7 @@ only, P = pending live check, N = cannot run in this environment (state why).
 8. Space start/pause. V (Dec 18)
 9. Focus completes, break follows per auto-cycle. E + V (Dec 18)
 10. Auto-cycle off leaves pause between phases. V (Dec 21 web standalone live: auto-cycle off -> focus finished records complete, returns to idle, no break; auto-cycle on -> short break auto-starts, skip asks start-next-focus/stay-paused)
-11. Long break every 4th focus. E
+11. Long break every 4th focus. V (Dec 31 live on Pages ?v=ph4long1: 1-min focus, auto-cycle on; focuses 1-3 each auto-started a 10:00 short break (skip -> start-next-focus each cycle), the 4th completion auto-started the 15:00 long break, and the session label read 'long break after 4 more' again after)
 12. Skipping a break asks start-next-focus / stay-paused. V (Dec 18, engine + UI)
 13. Interrupting focus ALWAYS asks continue / break / reset. V (Dec 18)
 14. Skipped focus records status skipped with elapsed time. E
