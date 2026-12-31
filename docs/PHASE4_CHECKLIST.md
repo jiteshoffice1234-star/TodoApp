@@ -13,7 +13,7 @@ only, P = pending live check, N = cannot run in this environment (state why).
 6. Daily target 12h default, configurable. V (Dec 18 settings round-trip)
 
 ## Focus/break lifecycle and prompts
-7. Start focus runs on wall-clock math (no tick drift). E (engine tests)
+7. Start focus runs on wall-clock math (no tick drift). E + V (Jan 1 2027 live ?v=ph4clock1: restored 1-min test data, ran a real 1-min focus 03:02:07->03:03:07 IST; dial tracked the wall clock exactly across six readings (0:57 at 03:02:10 -> 0:24 at 03:02:44, no drift), completed at start+60s and auto-cycled into a short break (10:00, from the active profile); history row 'Focus · 1m · complete today 03:02', today counter 0 -> 1 min / 12h, cycle advanced one focus)
 8. Space start/pause. V (Dec 18)
 9. Focus completes, break follows per auto-cycle. E + V (Dec 18)
 10. Auto-cycle off leaves pause between phases. V (Dec 21 web standalone live: auto-cycle off -> focus finished records complete, returns to idle, no break; auto-cycle on -> short break auto-starts, skip asks start-next-focus/stay-paused)
