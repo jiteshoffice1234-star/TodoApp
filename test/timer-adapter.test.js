@@ -218,6 +218,62 @@ ok(e6.getState().targetMs === 70 * 60000, "updateProfile on the active profile c
 })();
 
 
+// ---------- backup export / import ----------
+(function () {
+  const store = memStorage();
+  const eng = newEngine(store);
+  eng.load();
+  eng.startFocus({ minutes: 25 });
+  NOW += 5 * 60000;
+  eng.interrupt("test"); // records 1 interrupted session and opens the interrupt prompt
+  ok(eng.getSessions().length === 1, "backup setup: one session recorded");
+  ok(eng.getState().awaiting && eng.getState().awaiting.type === "interrupt", "backup setup: prompt open");
+
+  const dump = eng.exportData();
+  ok(dump && dump.schemaVersion === 1 && Array.isArray(dump.sessions) && dump.sessions.length === 1, "exportData returns schema + sessions");
+  const persisted = store.get("todoapp-timer-v1");
+  ok(JSON.stringify(dump.sessions) === JSON.stringify(persisted.sessions), "exportData matches what the engine persists");
+
+  // import refuses while a prompt waits, and while a phase runs
+  let r = eng.importData(dump);
+  ok(r && r.ok === false && /open prompt/.test(r.error), "import refuses while a prompt waits");
+  eng.resolveAwaiting("reset"); // clears the prompt, back to idle
+  ok(!eng.getState().running && !eng.getState().awaiting, "backup setup: back to idle");
+  eng.startFocus({ minutes: 25 });
+  r = eng.importData(dump);
+  ok(r && r.ok === false && /stop the running timer/.test(r.error), "import refuses while a phase runs");
+  NOW += 60000;
+  eng.interrupt("test");
+  eng.resolveAwaiting("reset");
+  ok(eng.getSessions().length === 2, "backup setup: second interrupted session recorded");
+
+  // import replaces the state and round-trips sessions and config
+  r = eng.importData(dump);
+  ok(r && r.ok === true && r.sessions === 1, "import succeeds and reports the session count");
+  ok(eng.getSessions().length === 1 && JSON.stringify(eng.getSessions()[0]) === JSON.stringify(dump.sessions[0]), "import restores sessions byte-for-byte");
+  ok(eng.getState().config.focusMinutes === dump.config.focusMinutes && eng.getState().config.dailyTargetMinutes === dump.config.dailyTargetMinutes, "import restores config");
+  ok(eng.getState().completedFocusCount === dump.completedFocusCount, "import restores completedFocusCount");
+  ok(eng.getState().profiles.length === dump.profiles.length, "import restores profiles");
+  eng.resolveAwaiting("reset"); // dump carried its open prompt; clear it for the next import
+
+  // import accepts a partial/old backup: defaults filled, unknown keys survive
+  const old = { config: { focusMinutes: 25 }, sessions: [{ id: "x1", mode: "focus", startedAt: NOW - 600000, elapsedMs: 600000, status: "complete" }], mysteryKey: "keepme" };
+  r = eng.importData(old);
+  ok(r && r.ok === true && r.sessions === 1, "partial old backup imports");
+  const st2 = eng.getState();
+  ok(st2.config.shortBreakMinutes === 10 && st2.config.longBreakEvery === 4, "missing config fields filled with defaults");
+  ok(st2.config.focusMinutes === 25, "provided config field kept");
+  const reDump = eng.exportData();
+  ok(reDump.extra && reDump.extra.mysteryKey === "keepme", "unknown top-level keys survive import untouched");
+
+  // invalid input refused
+  ok(eng.importData(null).ok === false, "import refuses null");
+  ok(eng.importData("nope").ok === false, "import refuses a string");
+  ok(eng.importData([1, 2]).ok === false, "import refuses an array");
+  const g = eng.importData({ sessions: "nope" });
+  ok(g.ok === true && g.sessions === 0, "import of garbage sessions migrates safely to zero records");
+})();
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
 

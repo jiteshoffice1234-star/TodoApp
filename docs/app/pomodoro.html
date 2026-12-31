@@ -715,6 +715,7 @@ if(KIND==="pip"){
       <label class="set-row">Daily target (min) <input type="number" id="setTarget" min="0" max="1440"></label>
       <label class="set-row"><input type="checkbox" id="setSound"> Sound: heads-up + end chime</label>
       <div class="set-row">Preview sounds <span style="display:flex;gap:8px;"><button class="keys-btn" type="button" id="setWarnPreview">Heads-up</button><button class="keys-btn" type="button" id="setChimePreview">End chime</button></span></div>
+      <div class="set-row">Backup <span style="display:flex;gap:8px;"><button class="keys-btn" type="button" id="setBackupExport">Export</button><button class="keys-btn" type="button" id="setBackupImport">Restore</button><input type="file" id="setBackupFile" accept="application/json,.json" style="display:none"></span></div>
       <button class="start-btn" id="setSave">Save settings</button>
       <div class="set-note" id="setNote"></div>
       <button class="keys-open" id="keysOpen">Keyboard shortcuts</button>
@@ -1898,6 +1899,56 @@ if(KIND==="pip"){
     cmdBus.send({ op: 'config', patch: vals });
     cmdBus.send({ op: 'updateProfile', patch: vals });
     setNote.textContent = 'Saved';
+  });
+  // Backup: export the full engine state to a JSON download; restore a
+  // backup file over the current data (confirm first, engine refuses while
+  // a phase runs or a prompt is open). Same migrate path a reload uses.
+  var setBackupExport = document.getElementById('setBackupExport');
+  var setBackupImport = document.getElementById('setBackupImport');
+  var setBackupFile = document.getElementById('setBackupFile');
+  if (setBackupExport) setBackupExport.addEventListener('click', function () {
+    var d;
+    try { d = engine.exportData(); } catch (e) { setNote.textContent = 'Export failed: ' + e.message; return; }
+    if (!d) { setNote.textContent = 'Export failed: no timer data.'; return; }
+    var blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    var dt = new Date();
+    a.href = URL.createObjectURL(blob);
+    a.download = 'todoapp-timer-backup-' + dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0') + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { try { URL.revokeObjectURL(a.href); } catch (e2) {} }, 10000);
+    setNote.textContent = 'Backup exported: ' + ((d.sessions && d.sessions.length) || 0) + ' sessions.';
+  });
+  if (setBackupImport) setBackupImport.addEventListener('click', function () {
+    try { setBackupFile.value = ''; } catch (e) {}
+    setBackupFile.click();
+  });
+  if (setBackupFile) setBackupFile.addEventListener('change', function () {
+    var f = setBackupFile.files && setBackupFile.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var raw;
+      try { raw = JSON.parse(r.result); } catch (e) { setNote.textContent = 'Restore failed: not a valid JSON file.'; return; }
+      var n = raw && Array.isArray(raw.sessions) ? raw.sessions.length : 0;
+      var when = '';
+      if (n && raw.sessions[0] && raw.sessions[0].startedAt) { try { when = new Date(raw.sessions[0].startedAt).toDateString(); } catch (e2) {} }
+      var okgo = window.confirm('Restore this backup over the current data? It replaces your timer settings, profiles and ' + n + ' session records' + (when ? ' (oldest ' + when + ')' : '') + '. This cannot be undone.');
+      if (!okgo) { setNote.textContent = 'Restore cancelled.'; return; }
+      var res;
+      try { res = engine.importData(raw); } catch (e3) { setNote.textContent = 'Restore failed: ' + e3.message; return; }
+      if (res && res.ok) {
+        setNote.textContent = 'Restored ' + res.sessions + ' sessions.';
+        setFocus.value = engine.getState().config.focusMinutes;
+        setShort.value = engine.getState().config.shortBreakMinutes;
+        setLong.value = engine.getState().config.longBreakMinutes;
+        setEvery.value = engine.getState().config.longBreakEvery;
+        setTarget.value = engine.getState().config.dailyTargetMinutes;
+      } else {
+        setNote.textContent = 'Restore failed: ' + (res && res.error ? res.error : 'unknown error');
+      }
+    };
+    r.readAsText(f);
   });
   var historyClose = document.getElementById('historyClose');
   var historyList = document.getElementById('historyList');

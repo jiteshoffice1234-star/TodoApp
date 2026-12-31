@@ -705,6 +705,29 @@ function createTimerEngine(opts) {
     return false;
   }
 
+  // ---------- backup export / import ----------
+  function exportData() {
+    // A full deep copy of the persisted state: schema, config, profiles,
+    // presets, shortcuts and every session record. Safe to JSON.stringify.
+    return JSON.parse(JSON.stringify(data));
+  }
+  function importData(raw) {
+    // Restore a backup over the current state. Refuses while a phase is
+    // running or a prompt is waiting, so a restore can never throw away a
+    // live timer or an unanswered question. The raw object goes through the
+    // same migrate() a fresh load uses, so old and partial backups restore
+    // and unknown keys survive, exactly like the reload path.
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "not a timer backup file" };
+    if (data.active) return { ok: false, error: "stop the running timer before restoring" };
+    if (data.awaiting) return { ok: false, error: "answer the open prompt before restoring" };
+    var migrated;
+    try { migrated = migrate(raw); } catch (e) { return { ok: false, error: "backup could not be read" }; }
+    if (!migrated || !Array.isArray(migrated.sessions)) return { ok: false, error: "backup could not be read" };
+    data = migrated;
+    save(); notify();
+    return { ok: true, sessions: data.sessions.length };
+  }
+
   var api = {
     load: load, tick: tick, getState: getState, getStats: getStats, getSessions: getSessions,
     startFocus: startFocus, startBreak: startBreak, startStopwatch: startStopwatch,
@@ -716,7 +739,8 @@ function createTimerEngine(opts) {
     setConfig: setConfig, setShortcuts: setShortcuts,
     addProfile: addProfile, setActiveProfile: setActiveProfile, confirmProfileSwitch: confirmProfileSwitch,
     updateProfile: updateProfile,
-    savePreset: savePreset, deletePreset: deletePreset
+    savePreset: savePreset, deletePreset: deletePreset,
+    exportData: exportData, importData: importData
   };
   return api;
 }
