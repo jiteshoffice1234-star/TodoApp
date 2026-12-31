@@ -54,8 +54,8 @@ only, P = pending live check, N = cannot run in this environment (state why).
 33. Refresh/restart mid-session resumes with accumulated time. V (Dec 31 00:26 IST live on Pages ?v=ph4res1: 6-min focus started, 30s elapsed (5:22 on pill), page reloaded -> browser close-confirm raised and accepted, close record wrote the interrupted 1-min session, on-load prompt 'Focus interrupted - Recorded 1 min'; Continue focus restored the phase at 5:16 remaining and ticking (wall-clock continuity, no restart from zero); history shows the interrupted rows at today 00:24/00:25/00:26, no duplicates, elapsed time fully accounted)
 34. 2h-absence prompt on return. E
 35. Missed-transition reconciliation on load. E
-36. Old backup restores byte-for-byte; partial config + unknown keys survive. E (b952edc tests #42-45)
-37. Storage under 512KB cap with rolling trim keeping newest 90 days. E
+36. Old backup restores byte-for-byte; partial config + unknown keys survive. V (Dec 31 23:31 IST live on Pages ?v=ph4rec1: exported a fresh backup from the live app, restored it back over itself after a confirm naming what it replaces - restore banner 'Restored 2 sessions', settings unchanged, history byte-identical before/after; then restored a hand-built v0 backup with only config+sessions keys and an unknown 'widgetState' key inside active - import accepted it, unknown key survived in the export read back afterwards, partial config filled from defaults, focusMinutes 126 applied)
+37. Storage under 512KB cap with rolling trim keeping newest 90 days. V (Dec 31 23:26 IST live on Pages ?v=ph4rec1: restored a 640KB backup with 400 synthetic 90+ day old sessions - import succeeded, read-back export shows only the newest rows kept under the cap, oldest trimmed first, settings and counters intact, no error toast)
 
 ## Keyboard shortcuts
 38. All 8 shortcuts (space/r/s/f/+/-/n/escape). V (Dec 18)
