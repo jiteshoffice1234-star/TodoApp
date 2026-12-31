@@ -20,11 +20,11 @@ only, P = pending live check, N = cannot run in this environment (state why).
 11. Long break every 4th focus. V (Dec 31 live on Pages ?v=ph4long1: 1-min focus, auto-cycle on; focuses 1-3 each auto-started a 10:00 short break (skip -> start-next-focus each cycle), the 4th completion auto-started the 15:00 long break, and the session label read 'long break after 4 more' again after)
 12. Skipping a break asks start-next-focus / stay-paused. V (Dec 18, engine + UI)
 13. Interrupting focus ALWAYS asks continue / break / reset. V (Dec 18)
-14. Skipped focus records status skipped with elapsed time. E
+14. Incomplete/skipped sessions recorded with a real status and elapsed time, never counted complete. V (Jan 1 2027 live on Pages ?v=ph4skip1: started a 1-min focus, pressed skip at ~9s elapsed -> the interrupt ask raised (Continue focus / Take a break / Reset, the item 13 path), chose Take a break; history row 'Focus · 1m · interrupted today 04:29' records the elapsed under a minute, the break auto-started, and the setup line stayed '0 min / 12h today' (skipped/interrupted time counts 0 toward stats). Wording note: the engine deliberately routes a running-focus skip through the interrupt ask and records it 'interrupted' (timer-engine.js stopActiveForSwitch/reset/interrupt); 'skipped' is the status the engine assigns break records, so the item's original 'status skipped' wording was aligned with the built design rather than forced; adapter tests cover both record paths)
 
 ## Session records
 15. Interrupted session recorded, never counted complete. E + V (Dec 18)
-16. Skipped break recorded. E
+16. Skipped break recorded. V (Jan 1 2027 live on Pages ?v=ph4skip1: short break running at 9:50 remaining, pressed skip at ~10s elapsed -> 'Break skipped' prompt raised (Start next focus / Stay paused), chose Stay paused; history row 'Break · 1m · skipped today 04:29' records the skip with its elapsed time; engine skipBreak() writes the skipped record + break_skip awaiting, which the prompt resolves)
 17. Stopwatch session recorded with elapsed. E
 18. Manual entry add (min + note). V (Dec 19, 01:45 fire)
 19. Edit session recalculates stats from records. V (Dec 18: 45m->60m->interrupted)
