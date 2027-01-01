@@ -25,14 +25,14 @@ only, P = pending live check, N = cannot run in this environment (state why).
 ## Session records
 15. Interrupted session recorded, never counted complete. E + V (Dec 18)
 16. Skipped break recorded. V (Jan 1 2027 live on Pages ?v=ph4skip1: short break running at 9:50 remaining, pressed skip at ~10s elapsed -> 'Break skipped' prompt raised (Start next focus / Stay paused), chose Stay paused; history row 'Break · 1m · skipped today 04:29' records the skip with its elapsed time; engine skipBreak() writes the skipped record + break_skip awaiting, which the prompt resolves)
-17. Stopwatch session recorded with elapsed. E
+17. Stopwatch session recorded with elapsed. E + V (Jan 1 2027 live ?v=ph4stats1: real stopwatch run, paused at 0:46 then resumed, finished early at ~52s; recorded complete with real elapsed, history row "Stopwatch · 1m · complete today 06:19". Pause is pure suspend with no record, by design; stopwatch time does not count toward focus minutes, setupToday stayed 1h 5m)
 18. Manual entry add (min + note). V (Dec 19, 01:45 fire)
 19. Edit session recalculates stats from records. V (Dec 18: 45m->60m->interrupted)
 20. Delete session with confirm + recalc. V (Dec 18)
 
 ## Stats and analytics
 21. Today/weekly/monthly stats. V (Dec 18)
-22. Streaks, completed vs interrupted, longest. E (stats shape) + V (Dec 18 main panel)
+22. Streaks, completed vs interrupted, longest. E (stats shape) + V (Jan 1 2027 live ?v=ph4stats1: crafted 9-session backup, all numbers matched hand math: today 1h 5m incl. 15m manual, week 3h 41m, month 4h 26m, streak 3d (Dec 29 interrupted-only day correctly broke it), longest 2h 06m, 4 complete / 3 interrupted / 1 skipped / 1 manual, best day 2h 06m, avg 9m)
 23. Hourly spread + task distribution + daily-target bar. V (Dec 19 be7e087 floating panel upgrade, live-checked 21:45 fire)
 24. Stats recalculate from persisted records after edit/delete (nothing cached). V (Dec 18)
 
